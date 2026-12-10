@@ -10,6 +10,10 @@ Scheduling (paper, Section 3, "update order"):
   input's *noise* PE (eq. 72) also needs the posterior of its value parent.
   ``Node.volatility_message_dependencies`` declares these dependencies, and
   the order is found by topological sort.
+
+Batches: give any parameter as an array (one value per model), and optionally
+inputs with one column per model. ``fit`` then returns trajectories of shape
+(trials, models) and one total surprise per model.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from typing import Iterable, Mapping, Optional, Sequence, Union
 
 import numpy as np
 
+from . import ops
 from .coupling import CouplingFunction, linear
 from .nodes import Edge, NegativePrecisionError, Node
 
@@ -27,17 +32,27 @@ NodeRef = Union[str, Node]
 
 
 class Trajectories(dict):
-    """``{node_name: {field: np.ndarray}}`` plus a per-trial ``surprise`` array."""
+    """``{node_name: {field: np.ndarray}}`` plus a per-trial ``surprise`` array.
+
+    Every array has shape ``(trials,)`` for a single model, or
+    ``(trials, *batch_shape)`` for a batch of models.
+    """
 
     surprise: np.ndarray
+    batch_shape: tuple = ()
 
-    def total_surprise(self) -> float:
-        s = float(np.sum(self.surprise))
-        return s if math.isfinite(s) else math.inf
+    def total_surprise(self):
+        """Summed surprise: a float, or one value per model of a batch. Non-finite totals become inf."""
+        s = np.sum(self.surprise, axis=0)
+        if np.ndim(s) == 0:
+            s = float(s)
+            return s if math.isfinite(s) else math.inf
+        return np.where(np.isfinite(s), s, np.inf)
 
     def __repr__(self) -> str:
         n = len(self.surprise) if hasattr(self, "surprise") else 0
-        return f"Trajectories({n} trials, nodes={list(self.keys())})"
+        batch = f", batch_shape={self.batch_shape}" if self.batch_shape else ""
+        return f"Trajectories({n} trials{batch}, nodes={list(self.keys())})"
 
 
 class Network:
@@ -57,7 +72,12 @@ class Network:
     on_negative_precision : "raise" (default) or "nan". With "nan", a node whose
         precision turns non-positive, or whose volatility overflows, gets a NaN
         belief and the total surprise becomes inf. This is useful inside an
-        optimizer when fitting parameters.
+        optimizer when fitting parameters. In a batch only the affected models
+        get NaN; the others carry on.
+
+    Batches: any node parameter or coupling strength may be an array, with one
+    value per model. All models then run together, which is much faster than
+    running them one by one.
     """
 
     def __init__(self, on_negative_precision: str = "raise"):
@@ -109,7 +129,7 @@ class Network:
         else:
             c.check_volatility_parent(p)
             p.check_volatility_child(c)
-        edge = Edge(p, c, kind, float(strength), coupling or linear())
+        edge = Edge(p, c, kind, ops.as_param(strength, "strength"), coupling or linear())
         if kind == "value":
             p.value_children.append(edge)
             c.value_parents.append(edge)
@@ -193,38 +213,54 @@ class Network:
         for n in self.nodes.values():
             n.reset()
 
-    def step(self, observations: Mapping[str, object], t: float = 1.0) -> float:
+    def step(self, observations: Mapping[str, object], t: float = 1.0):
         """Process one trial. Returns the trial's total surprise.
 
         observations : {input_name: value}. Inputs left out (or given as None/NaN)
             count as missing: their branch keeps its predictions as posteriors.
+            A value may be an array with one entry per model of a batch.
         t            : time elapsed since the previous trial (> 0).
+
+        Returns a float, or an array with one value per model of a batch.
         """
-        if not t > 0:
+        if isinstance(t, np.ndarray):
+            if not np.all(t > 0):
+                raise ValueError("Time step t must be > 0")
+        elif not t > 0:
             raise ValueError("Time step t must be > 0")
         unknown = set(observations) - {n.name for n in self.input_nodes}
         if unknown:
             raise KeyError(f"Not input nodes: {sorted(unknown)}")
+        with np.errstate(all="ignore"):
+            return self._step(observations, t)
 
-        nan = float("nan")
+    @staticmethod
+    def _poison(node: Node, fields: Sequence[str], mask) -> None:
+        """Set ``fields`` of ``node`` to NaN: everywhere, or only in the models of a batch marked by ``mask``."""
+        for f in fields:
+            setattr(node, f, math.nan if mask is None else np.where(mask, math.nan, getattr(node, f)))
+
+    def _step(self, observations: Mapping[str, object], t):
         for node in self.prediction_order:
             try:
                 node.predict(t)
-            except OverflowError:  # exp() of an extreme log-volatility
+            except OverflowError as err:  # exp() of an extreme log-volatility
                 if self.on_negative_precision == "raise":
                     raise
-                node.mu_hat = node.pi_hat = node.mu = node.pi = nan
+                self._poison(node, ("mu_hat", "pi_hat", "mu", "pi"), getattr(err, "mask", None))
         for node in self.input_nodes:
             node.observe(observations.get(node.name))
         for node in self.update_order:
             try:
                 node.update()
-            except (NegativePrecisionError, OverflowError):
+            except (NegativePrecisionError, OverflowError) as err:
                 if self.on_negative_precision == "raise":
                     raise
-                node.mu = node.pi = nan
-                node.observed = True
-        return float(sum(n.surprise() for n in self.input_nodes))
+                mask = getattr(err, "mask", None)
+                self._poison(node, ("mu", "pi"), mask)
+                node.observed = True if mask is None else ops.logical_or([node.observed, mask])
+        total = sum(n.surprise() for n in self.input_nodes)
+        return total if isinstance(total, np.ndarray) else float(total)
 
     def fit(self, inputs: Union[Mapping[str, Iterable], Iterable], time_steps: Optional[Iterable] = None,
             reset: bool = True) -> Trajectories:
@@ -232,7 +268,13 @@ class Network:
 
         inputs     : {input_name: array of length T}, or a bare array if the
                      network has exactly one input node. NaN = missing.
-        time_steps : array of length T of elapsed times (default: all 1).
+                     An array of shape (T, n_models) gives each model of a
+                     batch its own data (for example one column per subject).
+        time_steps : array of length T of elapsed times (default: all 1), or
+                     of shape (T, n_models).
+
+        Each trajectory has shape (T,) for a single model, or (T, *batch_shape)
+        when parameters or inputs are batched.
         """
         ins = self.input_nodes
         if not ins:
@@ -242,31 +284,58 @@ class Network:
                 raise ValueError("Pass a dict {input_name: data} when there are several inputs")
             inputs = {ins[0].name: inputs}
         data = {k: np.asarray(v, dtype=float) for k, v in inputs.items()}
+        if any(v.ndim == 0 for v in data.values()):
+            raise ValueError("Each input must be a sequence with one value per trial")
         lengths = {len(v) for v in data.values()}
         if len(lengths) != 1:
             raise ValueError(f"All input series must have equal length, got {lengths}")
         T = lengths.pop()
         ts = np.ones(T) if time_steps is None else np.asarray(time_steps, dtype=float)
-        if len(ts) != T:
+        if ts.ndim == 0 or len(ts) != T:
             raise ValueError("time_steps must have the same length as the inputs")
+        if not np.all(ts > 0):
+            raise ValueError("Time steps must be > 0")
+        unknown = set(data) - {n.name for n in ins}
+        if unknown:
+            raise KeyError(f"Not input nodes: {sorted(unknown)}")
+
+        # plain floats for 1-D series keep a single model on the fast scalar path
+        series = [(name, v if v.ndim > 1 else v.tolist()) for name, v in data.items()]
+        times = ts if ts.ndim > 1 else ts.tolist()
 
         if reset:
             self.reset()
-        rec = {n.name: defaultdict(list) for n in self.nodes.values()}
-        surprise = np.empty(T)
-        for k in range(T):
-            surprise[k] = self.step({name: float(series[k]) for name, series in data.items()}, t=float(ts[k]))
-            for n in self.nodes.values():
-                for field, val in n.record().items():
-                    rec[n.name][field].append(val)
+        nodes = list(self.nodes.values())
+        rec = {n.name: defaultdict(list) for n in nodes}
+        surprise = []
+        with np.errstate(all="ignore"):
+            for k in range(T):
+                surprise.append(self._step({name: v[k] for name, v in series}, times[k]))
+                for n in nodes:
+                    for field, val in n.record().items():
+                        rec[n.name][field].append(val)
 
-        traj = Trajectories({name: {f: np.asarray(v) for f, v in fields.items()} for name, fields in rec.items()})
-        traj.surprise = surprise
+        # batch shape: every value recorded on the last trial, broadcast together
+        shapes = [np.shape(v[-1]) for fields in rec.values() for v in fields.values() if v]
+        shapes += [np.shape(surprise[-1])] if surprise else []
+        batch = np.broadcast_shapes(*shapes) if shapes else ()
+
+        def stack(values):
+            if not batch:
+                return np.asarray(values, dtype=float)
+            out = np.empty((len(values), *batch))
+            for k, v in enumerate(values):
+                out[k] = v  # broadcasts plain floats and smaller arrays
+            return out
+
+        traj = Trajectories({name: {f: stack(v) for f, v in fields.items()} for name, fields in rec.items()})
+        traj.surprise = stack(surprise)
+        traj.batch_shape = tuple(batch)
         self.trajectories = traj
         return traj
 
-    def surprise(self) -> float:
-        """Total surprise (negative log-likelihood) of the last ``fit``."""
+    def surprise(self):
+        """Total surprise (negative log-likelihood) of the last ``fit``: a float, or one value per model."""
         if self.trajectories is None:
             raise RuntimeError("Call fit() first")
         return self.trajectories.total_surprise()
@@ -276,7 +345,7 @@ class Network:
         lines = [f"gHGF network: {len(self.nodes)} nodes, {len(self.edges)} couplings"]
         for n in self.nodes.values():
             params = {k: getattr(n, k) for k in ("omega", "rho", "autoconnection", "eps", "mu0", "pi0") if hasattr(n, k)}
-            ps = ", ".join(f"{k}={v:g}" for k, v in params.items())
+            ps = ", ".join(f"{k}={ops.fmt(v)}" for k, v in params.items())
             lines.append(f"  {n!r:<38} {ps}")
         lines.append("couplings:")
         lines += [f"  {e!r}" for e in self.edges]

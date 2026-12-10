@@ -8,8 +8,8 @@ Beginner-friendly notebooks for `ghgf`, the modular generalized Hierarchical Gau
 | `01_getting_started.ipynb` | what the HGF does; `binary_hgf` on a reversal-learning task; reading `Trajectories` and surprise; `net.summary()`; how ω₂ sets the learning rate |
 | `02_continuous_inputs.ipynb` | `continuous_hgf`; tracking a random walk with changing volatility; uncertainty bands; irregular `time_steps`; missing data (`NaN`); a noise parent on the input |
 | `03_custom_networks.ipynb` | building networks node by node; value vs volatility coupling; a shared volatility parent; drift parents; nonlinear couplings and the dead-ReLU pitfall; `autoconnection`; update order; wiring rules |
-| `04_fitting_parameters.ipynb` | surprise as a negative log-likelihood; fitting ω and κ with `scipy.optimize.minimize`; surprise landscapes; parameter recovery |
-| `05_extending_ghgf.ipynb` | writing a custom `CouplingFunction`; the node contract; a new `PoissonInputNode` for count data |
+| `04_fitting_parameters.ipynb` | surprise as a negative log-likelihood; fitting ω and κ with `scipy.optimize.minimize`; surprise landscapes computed as **batches** of models; parameter recovery, including a grid search over every dataset in one batch |
+| `05_extending_ghgf.ipynb` | writing a custom `CouplingFunction`; the node contract; a new `PoissonInputNode` for count data; making custom couplings and nodes work with batches |
 
 ## Open in Google Colab
 

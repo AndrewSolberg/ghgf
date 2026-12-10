@@ -22,6 +22,12 @@ Every node runs three steps per trial (paper, Section 3):
 All update terms come from the paper (equation numbers in comments). Each
 message is one child's contribution, so a node with any number of value and
 volatility children works the same way.
+
+Batches: every parameter may be a NumPy array (one value per model), and so may
+the inputs. The same code then runs all models at once through NumPy
+broadcasting. With plain floats it stays on fast scalar ``math``; the helpers
+in ``ghgf.ops`` choose between the two. ``observed`` is a bool, or a boolean
+array when only some models of a batch saw their input.
 """
 
 from __future__ import annotations
@@ -30,23 +36,50 @@ import math
 from dataclasses import dataclass
 from typing import Optional
 
+import numpy as np
+
+from . import ops
 from .coupling import CouplingFunction, linear
 
 LOG_2PI = math.log(2.0 * math.pi)
 _EPS = 1e-12
 
 
-class NegativePrecisionError(FloatingPointError):
-    """A posterior precision became non-positive (or non-finite)."""
+def _where_bad(mask) -> str:
+    n = int(np.count_nonzero(mask))
+    return f"in {n} of {mask.size} models of the batch"
 
-    def __init__(self, node: "Node", value: float):
+
+class NegativePrecisionError(FloatingPointError):
+    """A posterior precision became non-positive (or non-finite).
+
+    ``mask`` is None for a single model, or a boolean array marking the
+    affected models of a batch.
+    """
+
+    def __init__(self, node: "Node", value, mask=None):
+        what = f"became {value!r}" if mask is None else "became non-positive or non-finite " + _where_bad(mask)
         super().__init__(
-            f"Node {node.name!r}: posterior precision became {value!r}. "
+            f"Node {node.name!r}: posterior precision {what}. "
             "This usually means the parameters (omega, kappa, coupling) are "
             "outside a reasonable range for these data."
         )
         self.node = node
         self.value = value
+        self.mask = mask
+
+
+class VolatilityOverflowError(OverflowError):
+    """exp() of a log-volatility overflowed in some models of a batch.
+
+    With a single model, Python's own ``OverflowError`` is raised instead.
+    ``mask`` marks the affected models.
+    """
+
+    def __init__(self, node: "Node", mask):
+        super().__init__(f"Node {node.name!r}: exp() of the log-volatility overflowed {_where_bad(mask)}.")
+        self.node = node
+        self.mask = mask
 
 
 @dataclass(frozen=True)
@@ -57,7 +90,7 @@ class Message:
     mean      : added to the parent's mean, divided by the parent's posterior precision
     """
 
-    precision: float
+    precision: float  # or an array, one value per model of a batch
     mean: float
 
 
@@ -73,7 +106,7 @@ class Edge:
     parent: "Node"
     child: "Node"
     kind: str
-    strength: float = 1.0
+    strength: float = 1.0  # or an array, one value per model of a batch
     coupling: CouplingFunction = None  # type: ignore[assignment]
 
     def __post_init__(self):
@@ -81,11 +114,12 @@ class Edge:
             raise ValueError(f"Unknown coupling kind {self.kind!r}")
         if self.coupling is None:
             self.coupling = linear()
+        self.strength = ops.as_param(self.strength, "strength")
 
     def __repr__(self) -> str:
         sym = "alpha" if self.kind == "value" else "kappa"
         g = "" if self.coupling.is_linear or self.kind == "volatility" else f", g={self.coupling.name}"
-        return f"{self.parent.name} -[{self.kind}, {sym}={self.strength:g}{g}]-> {self.child.name}"
+        return f"{self.parent.name} -[{self.kind}, {sym}={ops.fmt(self.strength)}{g}]-> {self.child.name}"
 
 
 def _volatility_message(kappa: float, gamma: float, Delta: float) -> Message:
@@ -165,7 +199,7 @@ class Node:
         raise NotImplementedError
 
     def record(self) -> dict[str, float]:
-        return {k: float(getattr(self, k)) for k in self.TRACKED}
+        return {k: getattr(self, k) for k in self.TRACKED}
 
     # ---- convenience ---------------------------------------------------------
     @property
@@ -176,20 +210,52 @@ class Node:
     def children(self) -> list["Node"]:
         return [e.child for e in self.value_children + self.volatility_children]
 
+    def make_message(self, precision, mean) -> Optional[Message]:
+        """Wrap a prediction error as a ``Message`` for a parent, respecting ``self.observed``.
+
+        Returns None when this node saw nothing. In a batch where only some
+        models saw their input, the others contribute zero precision and mean.
+        Custom nodes should build their messages with this method.
+        """
+        obs = self.observed
+        if isinstance(obs, np.ndarray):
+            if obs.all():
+                return Message(precision, mean)
+            if not obs.any():
+                return None
+            return Message(np.where(obs, precision, 0.0), np.where(obs, mean, 0.0))
+        return Message(precision, mean) if obs else None
+
     def _gather_and_update(self) -> None:
         """Generic Gaussian posterior update from all children's messages."""
-        msgs = [e.child.value_message(e) for e in self.value_children]
-        msgs += [e.child.volatility_message(e) for e in self.volatility_children]
-        msgs = [m for m in msgs if m is not None]
+        msgs, flags = [], []
+        for e in self.value_children:
+            m = e.child.value_message(e)
+            if m is not None:
+                msgs.append(m)
+                flags.append(e.child.observed)
+        for e in self.volatility_children:
+            m = e.child.volatility_message(e)
+            if m is not None:
+                msgs.append(m)
+                flags.append(e.child.observed)
         if not msgs:  # nothing observed below this node: posterior = prediction
             self.mu, self.pi, self.observed = self.mu_hat, self.pi_hat, False
             return
         pi = self.pi_hat + sum(m.precision for m in msgs)
+        if isinstance(pi, np.ndarray):
+            self.pi = pi
+            self.mu = self.mu_hat + sum(m.mean for m in msgs) / pi
+            self.observed = ops.logical_or(flags)
+            bad = ~((pi > 0.0) & np.isfinite(pi))
+            if bad.any():
+                raise NegativePrecisionError(self, pi, bad)
+            return
         if not (pi > 0.0 and math.isfinite(pi)):
             raise NegativePrecisionError(self, pi)
         self.pi = pi
         self.mu = self.mu_hat + sum(m.mean for m in msgs) / pi
-        self.observed = True
+        self.observed = ops.logical_or(flags)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self.name!r})"
@@ -211,6 +277,8 @@ class ContinuousStateNode(Node):
     rho            : tonic drift
     autoconnection : lambda_a in [0, 1]. 1 = random walk; < 1 = mean-reverting
                      towards the value parents' input; 0 = no memory.
+
+    Each parameter is a number, or an array with one value per model of a batch.
     """
 
     TRACKED = ("mu", "pi", "mu_hat", "pi_hat", "vape", "vope", "gamma")
@@ -225,12 +293,12 @@ class ContinuousStateNode(Node):
         autoconnection: float = 1.0,
     ):
         super().__init__(name)
-        if pi <= 0:
+        self.mu0, self.pi0 = ops.as_param(mu, "mu"), ops.as_param(pi, "pi")
+        if np.any(np.asarray(self.pi0) <= 0):
             raise ValueError("Initial precision pi must be > 0")
-        self.mu0, self.pi0 = float(mu), float(pi)
-        self.omega = float(omega)
-        self.rho = float(rho)
-        self.autoconnection = float(autoconnection)
+        self.omega = ops.as_param(omega, "omega")
+        self.rho = ops.as_param(rho, "rho")
+        self.autoconnection = ops.as_param(autoconnection, "autoconnection")
         self.reset()
 
     def reset(self) -> None:
@@ -258,11 +326,15 @@ class ContinuousStateNode(Node):
         drive = self.rho + sum(e.strength * e.coupling.g(e.parent.mu_prev) for e in self.value_parents)
         self.P = t * drive                                                     # eq. 36 / 49
         log_vol = self.omega + sum(e.strength * e.parent.mu_prev for e in self.volatility_parents)
-        self.Omega = t * math.exp(log_vol)                                     # eq. 37
+        self.Omega = t * ops.exp(log_vol)                                      # eq. 37
         self.mu_hat = self.autoconnection * self.mu_prev + self.P              # eq. 34
         self.pi_hat = 1.0 / (1.0 / self.pi_prev + self.Omega)                  # eq. 35
         self.gamma = self.Omega * self.pi_hat                                  # eq. 43
         self.mu, self.pi, self.observed = self.mu_hat, self.pi_hat, False
+        if isinstance(self.Omega, np.ndarray):
+            bad = ~np.isfinite(self.Omega)
+            if bad.any():
+                raise VolatilityOverflowError(self, bad)
 
     # ---- update ---------------------------------------------------------------
     def update(self) -> None:
@@ -290,22 +362,20 @@ class ContinuousStateNode(Node):
         respect to the parent. For t = 1 this is the paper's alpha.
         g' and g'' are taken at the parent's previous posterior mean (eq. 57).
         """
-        if not self.observed:
+        if not ops.any_true(self.observed):
             return None
         delta = self.mu - self.mu_hat
         a = self.t * edge.strength
         x = edge.parent.mu_prev
         g1, g2 = edge.coupling.dg(x), edge.coupling.d2g(x)
-        return Message(
-            precision=self.pi_hat * (a * a * g1 * g1 - a * g2 * delta),
-            mean=a * g1 * self.pi_hat * delta,
-        )
+        return self.make_message(self.pi_hat * (a * a * g1 * g1 - a * g2 * delta), a * g1 * self.pi_hat * delta)
 
     def volatility_message(self, edge: Edge) -> Optional[Message]:
         """VOPE -> volatility parent (eqs. 42-45)."""
-        if not self.observed:
+        if not ops.any_true(self.observed):
             return None
-        return _volatility_message(edge.strength, self.gamma, self.vope)
+        m = _volatility_message(edge.strength, self.gamma, self.vope)
+        return self.make_message(m.precision, m.mean)
 
 
 # --------------------------------------------------------------------------- #
@@ -316,6 +386,7 @@ class ContinuousInputNode(Node):
 
     eps : log-variance of the observation noise (pi_hat_u = 1/exp(eps), eq. 65).
           A volatility parent q of this node is a "noise parent" (eq. 66).
+          A number, or an array with one value per model of a batch.
     """
 
     TRACKED = ("value", "mu_hat", "pi_hat", "vape", "surprise_value")
@@ -324,13 +395,13 @@ class ContinuousInputNode(Node):
 
     def __init__(self, name: str, eps: float = 0.0):
         super().__init__(name)
-        self.eps = float(eps)
+        self.eps = ops.as_param(eps, "eps")
         self.reset()
 
     def reset(self) -> None:
         self.value = float("nan")
-        self.mu, self.pi = 0.0, math.exp(-self.eps)
-        self.mu_hat, self.pi_hat = 0.0, math.exp(-self.eps)
+        self.mu, self.pi = 0.0, ops.exp(-self.eps)
+        self.mu_hat, self.pi_hat = 0.0, ops.exp(-self.eps)
         self.observed = False
         self.surprise_value = 0.0
 
@@ -347,42 +418,48 @@ class ContinuousInputNode(Node):
         # eq. 64: the input's prediction is the value parent's *current* prediction
         self.mu_hat = sum(e.strength * e.coupling.g(e.parent.mu_hat) for e in self.value_parents)
         log_var = self.eps + sum(e.strength * e.parent.mu_prev for e in self.volatility_parents)
-        self.pi_hat = math.exp(-log_var)                                      # eqs. 65-66
+        self.pi_hat = ops.exp(-log_var)                                        # eqs. 65-66
         self.value, self.observed = float("nan"), False
         self.mu, self.pi = self.mu_hat, self.pi_hat
         self.surprise_value = 0.0
+        if isinstance(self.pi_hat, np.ndarray):
+            bad = ~np.isfinite(self.pi_hat)
+            if bad.any():
+                raise VolatilityOverflowError(self, bad)
 
     def observe(self, value) -> None:
-        if value is None or (isinstance(value, float) and math.isnan(value)):
-            self.value, self.observed = float("nan"), False
-            return
-        self.value, self.observed = float(value), True
+        self.value, self.observed = ops.read_observation(value)
 
     def update(self) -> None:
-        if self.observed:
+        obs = self.observed
+        if not ops.any_true(obs):
+            return
+        d = self.value - self.mu_hat
+        s = 0.5 * (LOG_2PI - ops.log(self.pi_hat) + self.pi_hat * d * d)       # eq. 71
+        if obs is True:
             self.mu, self.pi = self.value, math.inf                            # eq. 67
-            d = self.value - self.mu_hat
-            self.surprise_value = 0.5 * (LOG_2PI - math.log(self.pi_hat) + self.pi_hat * d * d)  # eq. 71
+            self.surprise_value = s
+        else:  # some models of a batch saw no input
+            self.mu = np.where(obs, self.value, self.mu_hat)
+            self.pi = np.where(obs, math.inf, self.pi_hat)
+            self.surprise_value = np.where(obs, s, 0.0)
 
     @property
     def vape(self) -> float:
-        return self.value - self.mu_hat if self.observed else float("nan")    # eq. 68
+        return ops.where(self.observed, self.value - self.mu_hat, float("nan"))  # eq. 68
 
     def surprise(self) -> float:
-        return self.surprise_value if self.observed else 0.0
+        return self.surprise_value
 
     def value_message(self, edge: Edge) -> Optional[Message]:
         """eqs. 69-70, generalized to alpha and g: pi_p += pi_hat_u, mu_p += pi_hat_u delta_u / pi_p."""
-        if not self.observed:
+        if not ops.any_true(self.observed):
             return None
         delta = self.value - self.mu_hat
         a = edge.strength
         x = edge.parent.mu_hat
         g1, g2 = edge.coupling.dg(x), edge.coupling.d2g(x)
-        return Message(
-            precision=self.pi_hat * (a * a * g1 * g1 - a * g2 * delta),
-            mean=a * g1 * self.pi_hat * delta,
-        )
+        return self.make_message(self.pi_hat * (a * a * g1 * g1 - a * g2 * delta), a * g1 * self.pi_hat * delta)
 
     def volatility_message_dependencies(self) -> list[Node]:
         # The noise PE (eq. 72) needs the value parents' posteriors.
@@ -394,25 +471,21 @@ class ContinuousInputNode(Node):
         eps_u = pi_hat_u / pi_p + pi_hat_u (u - mu_p)^2 - 1
         Several value parents add their posterior variances, pushed through g.
         """
-        if not self.observed:
+        if not ops.any_true(self.observed):
             return None
         m, var = 0.0, 0.0
         for e in self.value_parents:
             p = e.parent
-            m += e.strength * e.coupling.g(p.mu)
-            var += (e.strength * e.coupling.dg(p.mu)) ** 2 / p.pi
+            m = m + e.strength * e.coupling.g(p.mu)
+            var = var + (e.strength * e.coupling.dg(p.mu)) ** 2 / p.pi
         nope = self.pi_hat * (var + (self.value - m) ** 2) - 1.0
-        return _volatility_message(edge.strength, 1.0, nope)
+        msg = _volatility_message(edge.strength, 1.0, nope)
+        return self.make_message(msg.precision, msg.mean)
 
 
 # --------------------------------------------------------------------------- #
 # Binary state node + binary input node
 # --------------------------------------------------------------------------- #
-def _sigmoid(z: float) -> float:
-    if z >= 0:
-        return 1.0 / (1.0 + math.exp(-z))
-    ez = math.exp(z)
-    return ez / (1.0 + ez)
 
 
 class BinaryStateNode(Node):
@@ -449,17 +522,26 @@ class BinaryStateNode(Node):
     def predict(self, t: float) -> None:
         self.t = t
         z = sum(e.strength * e.coupling.g(e.parent.mu_hat) for e in self.value_parents)
-        self.mu_hat = _sigmoid(z)                                              # eq. 80
+        self.mu_hat = ops.sigmoid(z)                                           # eq. 80
         w = self.mu_hat * (1.0 - self.mu_hat)
-        self.pi_hat = 1.0 / w if w > 0 else math.inf                          # eq. 81
+        if isinstance(w, np.ndarray):                                          # eq. 81
+            self.pi_hat = np.divide(1.0, w, out=np.full_like(w, math.inf), where=w > 0)
+        else:
+            self.pi_hat = 1.0 / w if w > 0 else math.inf
         self.mu, self.pi, self.observed = self.mu_hat, self.pi_hat, False
 
     def update(self) -> None:
         for e in self.value_children:
             child = e.child
-            if child.observed:
+            obs = child.observed
+            if obs is True:
                 self.mu, self.pi = child.value, math.inf                       # eqs. 82-83
                 self.observed = True
+                return
+            if isinstance(obs, np.ndarray):  # some models of a batch saw no input
+                self.mu = np.where(obs, child.value, self.mu_hat)
+                self.pi = np.where(obs, math.inf, self.pi_hat)
+                self.observed = obs
                 return
         self.mu, self.pi, self.observed = self.mu_hat, self.pi_hat, False
 
@@ -473,14 +555,14 @@ class BinaryStateNode(Node):
         pi_p += a^2 g'^2 mu_hat (1 - mu_hat) - a g'' delta
         mu_p += a g' delta / pi_p
         """
-        if not self.observed:
+        if not ops.any_true(self.observed):
             return None
         delta = self.mu - self.mu_hat
         w = self.mu_hat * (1.0 - self.mu_hat)
         a = edge.strength
         x = edge.parent.mu_hat
         g1, g2 = edge.coupling.dg(x), edge.coupling.d2g(x)
-        return Message(precision=a * a * g1 * g1 * w - a * g2 * delta, mean=a * g1 * delta)
+        return self.make_message(a * a * g1 * g1 * w - a * g2 * delta, a * g1 * delta)
 
 
 class BinaryInputNode(Node):
@@ -513,19 +595,28 @@ class BinaryInputNode(Node):
         self.value, self.observed, self.surprise_value = float("nan"), False, 0.0
 
     def observe(self, value) -> None:
-        if value is None or (isinstance(value, float) and math.isnan(value)):
-            self.value, self.observed = float("nan"), False
-            return
-        if value not in (0, 1):
+        value, observed = ops.read_observation(value)
+        if isinstance(value, np.ndarray):
+            if not np.all(np.isnan(value) | (value == 0.0) | (value == 1.0)):
+                raise ValueError(f"Binary input {self.name!r} received values other than 0, 1 or NaN")
+        elif observed and value not in (0.0, 1.0):
             raise ValueError(f"Binary input {self.name!r} received {value!r}; expected 0 or 1")
-        self.value, self.observed = float(value), True
+        self.value, self.observed = value, observed
 
     def update(self) -> None:
-        if self.observed:
-            self.mu = self.value
-            p = min(max(self.mu_hat, _EPS), 1.0 - _EPS)
-            # eq. 79: Bernoulli surprise
-            self.surprise_value = -math.log(p) if self.value == 1.0 else -math.log(1.0 - p)
+        obs = self.observed
+        if not ops.any_true(obs):
+            return
+        if isinstance(self.value, np.ndarray) or isinstance(self.mu_hat, np.ndarray):
+            p = np.clip(self.mu_hat, _EPS, 1.0 - _EPS)
+            s = np.where(self.value == 1.0, -np.log(p), -np.log(1.0 - p))     # eq. 79
+            self.mu = ops.where(obs, self.value, self.mu)
+            self.surprise_value = ops.where(obs, s, 0.0)
+            return
+        self.mu = self.value
+        p = min(max(self.mu_hat, _EPS), 1.0 - _EPS)
+        # eq. 79: Bernoulli surprise
+        self.surprise_value = -math.log(p) if self.value == 1.0 else -math.log(1.0 - p)
 
     def surprise(self) -> float:
-        return self.surprise_value if self.observed else 0.0
+        return self.surprise_value

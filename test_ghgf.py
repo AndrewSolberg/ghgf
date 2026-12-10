@@ -257,6 +257,139 @@ def test_overflow_policy():
     assert net.fit(data).total_surprise() == math.inf
 
 
+# ----------------------------------------------------------------------------- batches
+def assert_model_matches(batch_traj, single_traj, j):
+    """Model j of a batched fit must reproduce the same model fitted on its own."""
+    for node, fields in single_traj.items():
+        for field, values in fields.items():
+            np.testing.assert_allclose(batch_traj[node][field][:, j], values, rtol=1e-12, atol=1e-12,
+                                       equal_nan=True, err_msg=f"{node}.{field}, model {j}")
+    np.testing.assert_allclose(batch_traj.surprise[:, j], single_traj.surprise, rtol=1e-12, atol=1e-12)
+
+
+def test_batch_matches_single_models_binary():
+    u = (RNG.random(200) < np.repeat([0.8, 0.2, 0.7, 0.3], 50)).astype(float)
+    om2 = np.linspace(-5.0, -2.0, 6)
+    ka = np.linspace(0.5, 1.2, 6)
+    net = binary_hgf(3, mu=[0.0, 1.0], omega=[om2, -6.0], kappa=ka)
+    tr = net.fit(u)
+    assert tr.batch_shape == (6,) and tr["x2"]["mu"].shape == (200, 6)
+    totals = net.surprise()
+    for j in range(6):
+        single = binary_hgf(3, mu=[0.0, 1.0], omega=[om2[j], -6.0], kappa=ka[j])
+        assert_model_matches(tr, single.fit(u), j)
+        assert math.isclose(totals[j], single.surprise(), rel_tol=1e-12)
+
+
+def test_batch_per_model_data_with_missing_values():
+    """Each model gets its own column of data, with missing trials in different places."""
+    T, B = 120, 4
+    u = (RNG.random((T, B)) < 0.6).astype(float)
+    for j in range(B):
+        u[RNG.choice(T, 10 + 5 * j, replace=False), j] = np.nan
+    alpha = np.array([0.5, 1.0, 1.5, 2.0])
+    tr = binary_hgf(3, alpha=alpha).fit(u)
+    for j in range(B):
+        assert_model_matches(tr, binary_hgf(3, alpha=alpha[j]).fit(u[:, j]), j)
+
+
+def test_batch_custom_network_matches_single_models():
+    """Noise parent, shared volatility parent, nonlinear drift parent, autoconnection,
+    irregular time steps and per-model missing data, all batched at once."""
+    T, B = 150, 5
+    data = np.cumsum(RNG.normal(0, 0.3, (T, B)), axis=0)
+    data[RNG.random((T, B)) < 0.1] = np.nan
+    times = RNG.uniform(0.5, 2.0, T)
+    omega = np.linspace(-4.0, -2.0, B)
+    kappa = np.linspace(0.4, 1.2, B)
+
+    def build(om, ka):
+        net = Network()
+        net.add_nodes(ContinuousInputNode("u", eps=-2.0), ContinuousInputNode("w", eps=-1.0),
+                      ContinuousStateNode("x", omega=om, autoconnection=0.95),
+                      ContinuousStateNode("y", omega=-3.0),
+                      ContinuousStateNode("vol", omega=-5.0), ContinuousStateNode("drift", omega=-6.0),
+                      ContinuousStateNode("noise", omega=-4.0))
+        net.value_coupling("x", "u")
+        net.value_coupling("y", "w")
+        net.volatility_coupling("vol", "x", strength=ka)
+        net.volatility_coupling("vol", "y", strength=0.5)
+        net.value_coupling("drift", "x", strength=0.3, coupling=coupling.tanh())
+        net.volatility_coupling("noise", "u", strength=0.7)
+        return net
+
+    w = np.sin(np.arange(T) / 10.0)
+    tr = build(omega, kappa).fit({"u": data, "w": w}, time_steps=times)
+    for j in range(B):
+        assert_model_matches(tr, build(omega[j], kappa[j]).fit({"u": data[:, j], "w": w}, time_steps=times), j)
+
+
+def test_batch_every_coupling_function():
+    u = np.cumsum(RNG.normal(0, 0.2, 80))
+    alpha = np.array([0.2, 0.6, 1.1])
+    for g in (coupling.linear(), coupling.relu(), coupling.saturation(0.5), coupling.tanh(),
+              coupling.sigmoid(), coupling.softplus(), coupling.square()):
+        def build(a):
+            net = Network(on_negative_precision="nan")
+            net.add_nodes(ContinuousInputNode("u", eps=-2.0), ContinuousStateNode("a", omega=-2.0),
+                          ContinuousStateNode("b", mu=0.3, omega=-4.0))
+            net.value_coupling("a", "u")
+            net.value_coupling("b", "a", strength=a, coupling=g)
+            return net
+        tr = build(alpha).fit(u)
+        for j in range(len(alpha)):
+            assert_model_matches(tr, build(alpha[j]).fit(u), j)
+        x = np.linspace(-2.0, 2.0, 9)
+        for f in (g.g, g.dg, g.d2g):
+            np.testing.assert_allclose(np.broadcast_to(f(x), x.shape), [f(float(v)) for v in x], rtol=1e-14)
+
+
+def test_batch_errors_only_affect_their_own_models():
+    data = np.cumsum(np.random.default_rng(1).normal(size=40))
+    omega1 = np.array([-2.0, 800.0, -3.0])          # model 1 overflows exp()
+    try:
+        continuous_hgf(2, omega=[omega1, -5.0]).fit(data)
+    except OverflowError as err:
+        assert err.mask.tolist() == [False, True, False]
+    else:
+        raise AssertionError("expected an OverflowError with the 'raise' policy")
+    net = continuous_hgf(2, omega=[omega1, -5.0], on_negative_precision="nan")
+    tr = net.fit(data)
+    totals = net.surprise()
+    assert totals[1] == math.inf
+    for j in (0, 2):
+        single = continuous_hgf(2, omega=[omega1[j], -5.0])
+        assert_model_matches(tr, single.fit(data), j)
+        assert math.isclose(totals[j], single.surprise(), rel_tol=1e-12)
+
+    def build(strength):                             # negative precision in model 1 only
+        net = Network(on_negative_precision="nan")
+        net.add(ContinuousInputNode("u", eps=-6.0))
+        net.add(ContinuousStateNode("a", pi=100.0, omega=-8.0))
+        net.add(ContinuousStateNode("b", mu=0.0, pi=0.1))
+        net.value_coupling("a", "u")
+        net.value_coupling("b", "a", strength=strength, coupling=coupling.square())
+        return net
+    strengths = np.array([0.01, 5.0])
+    net = build(strengths)
+    tr = net.fit([50.0, 1.0])
+    assert math.isnan(tr["b"]["mu"][0, 1]) and net.surprise()[1] == math.inf
+    assert_model_matches(tr, build(0.01).fit([50.0, 1.0]), 0)
+
+
+def test_batch_grid_of_two_parameters():
+    """A 2-D grid: parameter arrays broadcast like NumPy arrays."""
+    u = (RNG.random(100) < 0.7).astype(float)
+    om2 = np.linspace(-5.0, -2.0, 4)[:, None]       # shape (4, 1)
+    om3 = np.linspace(-8.0, -4.0, 3)[None, :]       # shape (1, 3)
+    net = binary_hgf(3, omega=[om2, om3])
+    tr = net.fit(u)
+    assert tr.batch_shape == (4, 3) and net.surprise().shape == (4, 3)
+    single = binary_hgf(3, omega=[om2[2, 0], om3[0, 1]])
+    single.fit(u)
+    assert math.isclose(net.surprise()[2, 1], single.surprise(), rel_tol=1e-12)
+
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in dict(globals()).items() if k.startswith("test_") and callable(v)]
     for name, fn in tests:

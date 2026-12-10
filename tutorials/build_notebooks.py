@@ -1093,7 +1093,7 @@ def nb04() -> list[dict]:
             "why the total surprise is a negative log-likelihood",
             "how to fit $\\omega$ (and $\\kappa$) by minimising it with `scipy.optimize.minimize`",
             "how to make the objective robust (`on_negative_precision=\"nan\"`, penalties)",
-            "how to look at the surprise landscape",
+            "how to look at the surprise landscape, computing a whole grid at once with **batches**",
             "how to run a small **parameter-recovery** study",
         ]),
         SETUP_MD,
@@ -1150,7 +1150,8 @@ An optimizer will try strange parameter values, and two things can go wrong insi
 
 By default the network raises these errors. With `Network(on_negative_precision="nan")` (the templates pass
 this keyword through), the failing node becomes `NaN` and `total_surprise()` returns `inf` instead. We turn
-that into a large finite penalty, which Nelder–Mead handles well.
+that into a large finite penalty, which Nelder–Mead handles well. (In a batch of models, see below, only the
+models that break down get `inf`; the others are unaffected.)
 """),
         code(r"""
 PENALTY = 1e6
@@ -1170,10 +1171,31 @@ print("omega2=-3, omega3= 0 :", binary_surprise(-3.0, 0.0), " <- the filter brok
 ## 3 · The surprise landscape for $\omega_2$
 
 With $\omega_3$ and $\kappa$ fixed, $S$ is a function of one number. A grid gives a quick picture.
+
+A grid means fitting the same model many times with different parameters. Instead of a loop, pass the grid
+itself as the parameter: `omega=[grid, -6.0]` builds a **batch** of 41 models that differ only in
+$\omega_2$. One `fit` then runs all of them together, and `net.surprise()` returns one total per model.
+Each model's numbers are the same as when it runs on its own, just computed much faster.
 """),
         code(r"""
+def batch_surprise(omega2, omega3=-6.0, kappa=1.0, data=u):
+    # parameters may be arrays: one model per value, all fitted at once
+    net = binary_hgf(3, mu=[0.0, 1.0], pi=[1.0, 1.0], omega=[omega2, omega3], kappa=kappa,
+                     on_negative_precision="nan")
+    net.fit(data)
+    s = net.surprise()                           # array: one total surprise per model
+    return np.where(np.isfinite(s), s, PENALTY)
+
+
 grid = np.linspace(-7, 1, 41)
-landscape = np.array([binary_surprise(om) for om in grid])
+t0 = time.perf_counter()
+landscape_loop = np.array([binary_surprise(om) for om in grid])
+t_loop = time.perf_counter() - t0
+t0 = time.perf_counter()
+landscape = batch_surprise(grid)
+t_batch = time.perf_counter() - t0
+assert np.allclose(landscape, landscape_loop, rtol=1e-10)
+print(f"41 models one by one: {t_loop * 1e3:.0f} ms;  as one batch: {t_batch * 1e3:.0f} ms (same results)")
 best_grid = grid[np.argmin(landscape)]
 
 res1 = minimize(lambda p: binary_surprise(p[0]), x0=[-4.0], method="Nelder-Mead",
@@ -1192,13 +1214,15 @@ plt.show()
 ## 4 · Fitting several parameters
 
 Now fit $\omega_2$ and $\omega_3$ together (with $\kappa = 1$), and draw the 2-D landscape to see what the
-optimizer is up against. We give Nelder–Mead **bounds** (SciPy supports them for this method): without them,
+optimizer is up against. The landscape is again one batch: a row vector of $\omega_2$ values and a column
+vector of $\omega_3$ values broadcast to a grid of 255 models. We give Nelder–Mead **bounds** (SciPy supports them for this method): without them,
 parameters the data do not pin down can wander off to absurd values such as $\omega_3 = -7000$.
 """),
         code(r"""
 om2_grid = np.linspace(-6, 0, 17)
 om3_grid = np.linspace(-12, -1, 15)
-surface = np.array([[binary_surprise(o2, o3) for o2 in om2_grid] for o3 in om3_grid])
+# a 2-D batch: parameter arrays broadcast like NumPy arrays, (1, 17) x (15, 1) -> 15 x 17 models
+surface = batch_surprise(om2_grid[None, :], om3_grid[:, None])
 surface_plot = np.where(surface >= PENALTY, np.nan, surface)       # hide the penalty region
 
 bounds2 = [(-8.0, 2.0), (-12.0, -1.0)]                              # omega2, omega3
@@ -1285,9 +1309,16 @@ for w in true_values:
 grid2 = np.linspace(-9, 2, 34)
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2))
 
+def surprise_2level_batch(omega2, data):
+    net = binary_hgf(2, mu=0.0, pi=1.0, omega=omega2, on_negative_precision="nan")
+    net.fit(data)
+    s = net.surprise()
+    return np.where(np.isfinite(s), s, PENALTY)
+
+
 for w, col in zip((-5.0, -3.0, -1.0), ("C0", "C2", "C3")):
     data = datasets[(w, 0)]
-    s = np.array([surprise_2level(g, data) for g in grid2])
+    s = surprise_2level_batch(grid2, data)
     ax1.plot(grid2, s - s.min(), color=col, lw=1.8, label=rf"true $\omega_2$ = {w:g}")
     ax1.axvline(w, color=col, ls=":", lw=1)
 ax1.set(xlabel=r"$\omega_2$", ylabel="surprise - minimum (nats)", ylim=(0, 30),
@@ -1316,9 +1347,36 @@ Recovery is good in the middle of the range and unreliable at both ends:
 
 Knowing this *before* you interpret fitted parameters is the point of a recovery study.
 
+### Every dataset and every grid value in one batch
+
+Batches also work across **datasets**. Give the input as a matrix with one column per dataset, and each column
+becomes its own model. Combined with a column vector of $\omega_2$ values, NumPy broadcasting gives one model
+per (grid value, dataset) pair, here $200 	imes 18 = 3600$ models in a single `fit`. The grid minimum
+of each column is a grid-search estimate, which we can compare with the Nelder–Mead fits above.
+"""),
+        code(r"""
+keys = [(w, r) for w in true_values for r in range(n_reps)]
+data_matrix = np.column_stack([datasets[key] for key in keys])       # (300 trials, 18 datasets)
+fine_grid = np.linspace(-10.0, 3.0, 200)
+
+t0 = time.perf_counter()
+net = binary_hgf(2, mu=0.0, pi=1.0, omega=fine_grid[:, None], on_negative_precision="nan")
+net.fit(data_matrix)
+S = net.surprise()                                                  # (200 grid values, 18 datasets)
+grid_estimates = fine_grid[np.argmin(np.where(np.isfinite(S), S, np.inf), axis=0)]
+print(f"{S.size} models in {time.perf_counter() - t0:.2f} s")
+
+for key, est in zip(keys, grid_estimates):
+    print(f"true {key[0]:+.1f}  grid {est:+.2f}  Nelder-Mead {recovered[key]:+.2f}")
+"""),
+        md(r"""
+The grid estimates match the Nelder–Mead fits to within the grid spacing, including the runs to the lower
+bound (−10). That is a useful cross-check: a local optimizer can stop in the wrong place, while a grid sees the
+whole landscape. With batches, a fine grid over every dataset costs less than a few optimizer runs.
+
 ## Try it
 
-1. Rerun the recovery with `n_trials = 1000`. Which true values become recoverable?
+1. Rerun the recovery with `n_trials = 1000` and 20 datasets per true value, using the single-batch grid search. Which true values become recoverable?
 2. **Priors / MAP estimation:** add a Gaussian penalty $\frac{(\omega_2 - m)^2}{2 s^2}$ to the objective (e.g. $m=-4$, $s=2$). How do the estimates for the small $\omega_2$ values change?
 3. Fit $\omega_2$ of the **3-level** model to the recovery datasets. Is $\omega_2$ still recovered when $\omega_3$ is fitted too?
 4. **Response model:** simulate an agent who chooses $y^{(k)}=1$ with probability $s\big(\zeta\,\hat\mu_2^{(k)}\big)$, using the model's predictions `traj["x2"]["mu_hat"]`. Write an objective that returns the negative log-likelihood of the *choices* $y$ and fit $\omega_2$ and $\zeta$ together.
@@ -1336,6 +1394,7 @@ def nb05() -> list[dict]:
             "the contract every node type follows (`predict`, `update`, messages, wiring hooks, …)",
             "how to write a new node type — a **Poisson input node** for count data — and check its update",
             "how to wire a custom node into a `Network` and run it",
+            "how to make custom couplings and nodes work with **batches** of models",
         ]),
         SETUP_MD,
         "SETUP",
@@ -1343,7 +1402,7 @@ def nb05() -> list[dict]:
 import math
 import numpy as np
 import matplotlib.pyplot as plt
-from ghgf import ContinuousInputNode, ContinuousStateNode, CouplingFunction, Message, Network, Node, coupling
+from ghgf import ContinuousInputNode, ContinuousStateNode, CouplingFunction, Network, Node, coupling, ops
 
 plt.rcParams.update({"figure.dpi": 110, "axes.spines.top": False, "axes.spines.right": False})
 """),
@@ -1364,13 +1423,17 @@ Two examples:
 
 Hand-written derivatives are easy to get wrong, so always compare them with central finite differences.
 (Avoid the name `"linear"`: the package uses it to recognise the identity coupling.)
+
+The functions are written with `ghgf.ops` (`ops.where`, `ops.sqrt`), which use fast `math` for single
+numbers and NumPy for arrays. That way the couplings also work when a network runs a **batch** of models at
+once (notebook 04). With `x if x > 0 else ...` or `math.sqrt` they would work for single models only.
 """),
         code(r"""
 def leaky_relu(slope=0.1):
     return CouplingFunction(
         f"leaky_relu({slope})",
-        g=lambda x: x if x > 0 else slope * x,
-        dg=lambda x: 1.0 if x > 0 else slope,
+        g=lambda x: ops.where(x > 0, x, slope * x),
+        dg=lambda x: ops.where(x > 0, 1.0, slope),
         d2g=lambda x: 0.0,
     )
 
@@ -1378,7 +1441,7 @@ def leaky_relu(slope=0.1):
 def algebraic_sigmoid():
     return CouplingFunction(
         "algebraic_sigmoid",
-        g=lambda x: x / math.sqrt(1.0 + x * x),
+        g=lambda x: x / ops.sqrt(1.0 + x * x),
         dg=lambda x: (1.0 + x * x) ** -1.5,
         d2g=lambda x: -3.0 * x * (1.0 + x * x) ** -2.5,
     )
@@ -1468,7 +1531,17 @@ Every node is a subclass of `ghgf.Node`. The `Network` only talks to nodes throu
 | `value_message(edge)`, `volatility_message(edge)` | by the parent `edge.parent` during its update | return this node's contribution `Message(precision, mean)` to that parent, or `None` if nothing was observed |
 | `volatility_message_dependencies()` | scheduler | nodes that must be updated before `volatility_message` can be sent (default `[self]`) |
 | `surprise()` | `Network.step` (input nodes) | this trial's surprise, summed into `traj.surprise` |
-| `record()` | `Network.fit` | `{field: float}` for this trial (default: the `TRACKED` attributes) |
+| `record()` | `Network.fit` | `{field: value}` for this trial (default: the `TRACKED` attributes) |
+| `make_message(precision, mean)` | your `value_message` / `volatility_message` | wraps a prediction error as a `Message`, or returns `None` when nothing was observed |
+
+**Batches.** When parameters or inputs are arrays, the same methods receive arrays instead of numbers:
+`mu_hat`, `pi_hat` and the parents' values hold one entry per model, and `observed` may be a boolean array
+(some models saw their input, others did not). A node works in both modes if it
+
+1. computes with `ghgf.ops` (`ops.exp`, `ops.log`, `ops.where`, …) or NumPy instead of `math`;
+2. reads inputs with `ops.read_observation(value)`, which returns `(value, observed)` for numbers and arrays;
+3. builds its messages with `self.make_message(precision, mean)`, which gives zero weight to models without data;
+4. masks per-model results with `ops.where(self.observed, result, fallback)` instead of `if self.observed:`.
 
 ## 3 · Example: a Poisson input node for counts
 
@@ -1492,6 +1565,9 @@ $\hat\mu(1-\hat\mu)$ replaced by the Poisson variance $\hat\lambda$. The surpris
 $-\log \mathrm{Poisson}(u;\hat\lambda) = \hat\lambda - u\log\hat\lambda + \log u!$.
 """),
         code(r"""
+lgamma = np.vectorize(math.lgamma, otypes=[float])     # log(u!) for numbers and arrays
+
+
 class PoissonInputNode(Node):
     '''Observed count u ~ Poisson(t * exp(sum_i alpha_i g_i(x_i))) with continuous log-rate parents.'''
 
@@ -1520,35 +1596,35 @@ class PoissonInputNode(Node):
     def predict(self, t):
         self.t = t
         log_rate = sum(e.strength * e.coupling.g(e.parent.mu_hat) for e in self.value_parents)
-        self.mu_hat = t * math.exp(log_rate)
+        self.mu_hat = t * ops.exp(log_rate)
         self.value, self.observed, self.surprise_value = float("nan"), False, 0.0
 
     def observe(self, value):
-        if value is None or (isinstance(value, float) and math.isnan(value)):
-            self.value, self.observed = float("nan"), False
-            return
-        if value < 0 or value != int(value):
-            raise ValueError(f"Poisson input {self.name!r} received {value!r}; expected a count")
-        self.value, self.observed = float(value), True
+        self.value, self.observed = ops.read_observation(value)      # NaN / None = missing
+        counts = np.asarray(self.value)
+        counts = counts[~np.isnan(counts)]
+        if np.any(counts < 0) or np.any(counts != np.round(counts)):
+            raise ValueError(f"Poisson input {self.name!r} received {value!r}; expected counts")
 
     def update(self):
-        if self.observed:
+        if ops.any_true(self.observed):
             lam, u = self.mu_hat, self.value
-            self.surprise_value = lam - u * math.log(lam) + math.lgamma(u + 1.0)
+            s = lam - u * ops.log(lam) + lgamma(u + 1.0)
+            self.surprise_value = ops.where(self.observed, s, 0.0)   # 0 for models without data
 
     def surprise(self):
-        return self.surprise_value if self.observed else 0.0
+        return self.surprise_value
 
     # ---- prediction error -> value parent
     def value_message(self, edge):
-        if not self.observed:
+        if not ops.any_true(self.observed):
             return None
         lam = self.mu_hat
         delta = self.value - lam
         a = edge.strength
         x = edge.parent.mu_hat
         g1, g2 = edge.coupling.dg(x), edge.coupling.d2g(x)
-        return Message(precision=a * a * g1 * g1 * lam - a * g2 * delta, mean=a * g1 * delta)
+        return self.make_message(a * a * g1 * g1 * lam - a * g2 * delta, a * g1 * delta)
 """),
         md(r"""
 ### Check the update against a numerical Newton step
@@ -1628,6 +1704,41 @@ for description, action in [
         action()
     except TypeError as err:
         print(f"REJECTED  {description}: {err}")
+"""),
+        md(r"""
+### Run a batch
+
+Because the node follows the four batch rules above, a whole batch of Poisson HGFs runs in one call. Here
+60 models differ in $\omega_1$, the volatility of the log-rate; the total surprise per model shows which
+$\omega_1$ fits these counts best. Each model's numbers equal those of the same model run on its own.
+"""),
+        code(r"""
+def poisson_hgf(omega1):
+    net = Network(on_negative_precision="nan")
+    net.add_nodes(PoissonInputNode("n"),
+                  ContinuousStateNode("x1", mu=math.log(3.0), pi=1.0, omega=omega1),
+                  ContinuousStateNode("x2", mu=0.0, pi=1.0, omega=-4.0))
+    net.value_coupling("x1", "n")
+    net.volatility_coupling("x2", "x1")
+    return net
+
+
+omegas = np.linspace(-8.0, 0.0, 60)
+batch = poisson_hgf(omegas)
+batch.fit({"n": counts})
+totals = batch.surprise()                                        # one total per model
+best = omegas[np.argmin(totals)]
+
+single = poisson_hgf(omegas[10])
+single.fit({"n": counts})
+assert math.isclose(totals[10], single.surprise(), rel_tol=1e-10)   # batch = one-by-one
+
+fig, ax = plt.subplots(figsize=(7, 3.2))
+ax.plot(omegas, totals, color="C0", lw=2)
+ax.axvline(best, color="C3", ls="--", lw=1.2, label=rf"best $\omega_1$ = {best:.2f}")
+ax.set(xlabel=r"$\omega_1$", ylabel="total surprise (nats)", title="60 Poisson HGFs in one batch")
+ax.legend(frameon=False, fontsize=8)
+plt.show()
 """),
         md(r"""
 ## Try it

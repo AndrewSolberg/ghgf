@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ghgf Reference</title>
-<meta name="claude:search" content="Reference documentation for ghgf, a Python package implementing the generalized Hierarchical Gaussian Filter. It covers installation with pip install ghgf, a quick start, an interactive playground that runs the filter in the browser, the model's equations, the full API, and guides to fitting and extending models. A long technical manual with a contents sidebar, code samples and diagrams.">
+<meta name="claude:search" content="Reference documentation for ghgf, a Python package implementing the generalized Hierarchical Gaussian Filter. It covers installation with pip install ghgf, a quick start, an interactive playground that runs the filter in the browser, the model's equations, the full API, and guides to running batches of models, fitting and extending. A long technical manual with a contents sidebar, code samples and diagrams.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -273,6 +273,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
         <li><a href="#api-builders">Templates</a></li>
         <li><a href="#api-results">Trajectories &amp; errors</a></li>
         <li class="group">Guides</li>
+        <li><a href="#batches">Batches of models</a></li>
         <li><a href="#extending">Extending ghgf</a></li>
         <li><a href="#fitting">Fitting parameters</a></li>
         <li><a href="#notes">Notes &amp; limitations</a></li>
@@ -284,7 +285,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
   <main>
     <!-- ================================================================ OVERVIEW -->
     <header class="hero" id="overview">
-      <span class="eyebrow">Python package · v0.1 · pure NumPy</span>
+      <span class="eyebrow">Python package · v0.2 · pure NumPy</span>
       <h1>ghgf: a modular generalized Hierarchical Gaussian Filter</h1>
       <p class="lede">
         Build belief-updating models out of small nodes. Each node predicts its next value, then
@@ -306,6 +307,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
         <span class="chip">noise parents</span>
         <span class="chip">missing data</span>
         <span class="chip">irregular time steps</span>
+        <span class="chip">batches of models</span>
       </div>
     </header>
 
@@ -327,7 +329,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
       <div class="code"><pre><code class="sh">pip install ghgf</code></pre></div>
       <p>To install Matplotlib and SciPy at the same time:</p>
       <div class="code"><pre><code class="sh">pip install "ghgf[examples]"</code></pre></div>
-      <p>To check that it worked (this prints the installed version, such as <code>0.1.0</code>):</p>
+      <p>To check that it worked (this prints the installed version, such as <code>0.2.0</code>):</p>
       <div class="code"><pre><code class="sh">python -c "import ghgf; print(ghgf.__version__)"</code></pre></div>
 
       <h3>In Google Colab or Jupyter</h3>
@@ -419,6 +421,16 @@ net.volatility_coupling("x2", "x1", strength=1.0)   # x2 predicts the volatility
 
 traj = net.fit({"u": data})
 print(net.summary())</code></pre></div>
+
+      <h3>Many models at once</h3>
+      <p>
+        Give a parameter as an array to run one model per value, all in one pass. See
+        <a href="#batches">Batches of models</a>.
+      </p>
+      <div class="code"><pre><code class="py">omega2 = np.linspace(-6, -1, 200)
+net = binary_hgf(3, omega=[omega2, -6.0], on_negative_precision="nan")
+net.fit(u)
+best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per model</code></pre></div>
     </section>
 
     <!-- ================================================================ PLAYGROUND -->
@@ -839,6 +851,7 @@ print(net.summary())</code></pre></div>
         <code>NegativePrecisionError</code>, or <code>OverflowError</code> when an extreme
         log-volatility overflows) or <code>"nan"</code> (the failing node's belief becomes NaN and
         the total surprise becomes <code>inf</code>). Use <code>"nan"</code> inside an optimizer.
+        In a <a href="#batches">batch</a>, <code>"nan"</code> affects only the models that fail.
       </p>
 
       <div class="api">
@@ -846,8 +859,8 @@ print(net.summary())</code></pre></div>
         <div class="methods">
           <div class="method"><code>add(node) → node</code><span>Add one node. Names must be unique. Returns the node so you can keep a handle.</span></div>
           <div class="method"><code>add_nodes(*nodes) → list</code><span>Add several nodes at once.</span></div>
-          <div class="method"><code>value_coupling(parent, child, strength=1.0, coupling=None) → Edge</code><span>The parent predicts the child's value (or drift) through <code>strength · g(parent)</code>. <code>coupling</code> is a <a href="#api-coupling">CouplingFunction</a> (default linear). <code>parent</code> and <code>child</code> are node objects or names.</span></div>
-          <div class="method"><code>volatility_coupling(parent, child, strength=1.0) → Edge</code><span>The parent predicts the child's log-volatility. On a continuous input it predicts the observation noise instead (a <em>noise parent</em>).</span></div>
+          <div class="method"><code>value_coupling(parent, child, strength=1.0, coupling=None) → Edge</code><span>The parent predicts the child's value (or drift) through <code>strength · g(parent)</code>. <code>coupling</code> is a <a href="#api-coupling">CouplingFunction</a> (default linear). <code>parent</code> and <code>child</code> are node objects or names. <code>strength</code> may be an array (one α per model).</span></div>
+          <div class="method"><code>volatility_coupling(parent, child, strength=1.0) → Edge</code><span>The parent predicts the child's log-volatility. On a continuous input it predicts the observation noise instead (a <em>noise parent</em>). <code>strength</code> may be an array (one κ per model).</span></div>
           <div class="method"><code>net["x1"]</code>, <code>"x1" in net</code><span>Look up a node by name.</span></div>
           <div class="method"><code>nodes</code>, <code>edges</code>, <code>input_nodes</code><span>Dict of nodes by name, list of <code>Edge</code>s, and the input nodes.</span></div>
         </div>
@@ -861,10 +874,10 @@ print(net.summary())</code></pre></div>
       <div class="api">
         <h3>Running</h3>
         <div class="methods">
-          <div class="method"><code>fit(inputs, time_steps=None, reset=True) → Trajectories</code><span>Run the whole sequence. <code>inputs</code> is <code>{input_name: array}</code>, or a bare array when there is one input. NaN marks a missing input. <code>time_steps</code> is an array of elapsed times (default all 1). Records every node's tracked fields on every trial.</span></div>
-          <div class="method"><code>step(observations, t=1.0) → float</code><span>Run one trial: predict, observe, update. <code>observations</code> is <code>{input_name: value}</code>; inputs you leave out count as missing. Returns that trial's surprise. Use it for online or closed-loop simulations.</span></div>
+          <div class="method"><code>fit(inputs, time_steps=None, reset=True) → Trajectories</code><span>Run the whole sequence. <code>inputs</code> is <code>{input_name: array}</code>, or a bare array when there is one input. NaN marks a missing input. <code>time_steps</code> is an array of elapsed times (default all 1). Records every node's tracked fields on every trial. An input of shape <code>(T, n_models)</code> gives each model of a batch its own data.</span></div>
+          <div class="method"><code>step(observations, t=1.0) → float or array</code><span>Run one trial: predict, observe, update. <code>observations</code> is <code>{input_name: value}</code>; inputs you leave out count as missing. Returns that trial's surprise: one number, or one per model of a batch. Use it for online or closed-loop simulations.</span></div>
           <div class="method"><code>reset()</code><span>Put every node back to its initial belief.</span></div>
-          <div class="method"><code>surprise() → float</code><span>Total surprise of the last <code>fit</code>.</span></div>
+          <div class="method"><code>surprise() → float or array</code><span>Total surprise of the last <code>fit</code>: one number, or one per model of a batch.</span></div>
           <div class="method"><code>trajectories</code><span>The <code>Trajectories</code> from the last <code>fit</code>.</span></div>
         </div>
       </div>
@@ -910,7 +923,7 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
       <div class="api" id="api-continuous-state">
         <h3>ContinuousStateNode</h3>
         <div class="sig"><span class="n">ContinuousStateNode</span>(name, mu=0.0, pi=1.0, omega=-4.0, rho=0.0, autoconnection=1.0)</div>
-        <p class="prose">A Gaussian hidden state (eq. 8). Use it for every hidden level of a hierarchy, for volatility, drift and noise parents, and as an observable state with <code>autoconnection=0</code>.</p>
+        <p class="prose">A Gaussian hidden state (eq. 8). Use it for every hidden level of a hierarchy, for volatility, drift and noise parents, and as an observable state with <code>autoconnection=0</code>. Each parameter takes a number, or an array with one value per model of a <a href="#batches">batch</a>.</p>
         <div class="table-wrap"><table class="ref">
           <thead><tr><th>Tracked field</th><th>Meaning</th></tr></thead>
           <tbody>
@@ -921,7 +934,7 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
             <tr><td><code>gamma</code></td><td>Effective precision \(\gamma = \Omega\hat\pi\) (eq. 43). A volatility-weighted learning rate.</td></tr>
           </tbody>
         </table></div>
-        <p class="muted" style="font-size:.9rem">Also readable on the live node: <code>P</code>, <code>Omega</code>, <code>mu_prev</code>, <code>pi_prev</code>, <code>t</code>, <code>observed</code>.</p>
+        <p class="muted" style="font-size:.9rem">Also readable on the live node: <code>P</code>, <code>Omega</code>, <code>mu_prev</code>, <code>pi_prev</code>, <code>t</code>, <code>observed</code>. In a batch these hold arrays, and <code>observed</code> can be a boolean array.</p>
       </div>
 
       <div class="api" id="api-continuous-input">
@@ -930,7 +943,8 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
         <p class="prose">
           A real-valued observation. <code>eps</code> is the log-variance of the observation
           noise, so <code>eps=math.log(0.04)</code> means a noise SD of 0.2. Give it a volatility
-          parent to <em>learn</em> the noise level as it changes.
+          parent to <em>learn</em> the noise level as it changes. <code>eps</code> may be an
+          array, one value per model.
         </p>
         <div class="table-wrap"><table class="ref">
           <thead><tr><th>Tracked field</th><th>Meaning</th></tr></thead>
@@ -950,7 +964,8 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
         <p class="prose">
           A Bernoulli state and its noiseless observation. The value-coupling strength from the
           continuous parent into the binary state is \(\kappa_\text{bin}\). A binary input accepts
-          0, 1, or NaN/None for missing, and raises <code>ValueError</code> for anything else.
+          0, 1, or NaN/None for missing, and raises <code>ValueError</code> for anything else. In a
+          batch it also accepts an array of these, one per model.
         </p>
         <div class="table-wrap"><table class="ref">
           <thead><tr><th>Node</th><th>Tracked fields</th></tr></thead>
@@ -995,6 +1010,12 @@ net.value_coupling("drift", "xB", strength=0.5, coupling=coupling.tanh())
 
 # your own: g(x) = x^3, with its first and second derivatives
 cube = CouplingFunction("cube", lambda x: x**3, lambda x: 3 * x**2, lambda x: 6 * x)</code></pre></div>
+      <p class="muted" style="font-size:.9rem">
+        In a batch, \(g\), \(g'\) and \(g''\) receive arrays. Arithmetic like <code>x**3</code>
+        works either way. For anything else use <code>ghgf.ops</code> (<code>ops.where</code>,
+        <code>ops.exp</code>, <code>ops.tanh</code>, …) or NumPy instead of <code>math</code> and
+        <code>if</code>: for example <code>lambda x: ops.where(x &gt; 0, x, 0.1 * x)</code> for a leaky ReLU.
+      </p>
     </section>
 
     <!-- ================================================================ API: BUILDERS -->
@@ -1006,6 +1027,9 @@ cube = CouplingFunction("cube", lambda x: x**3, lambda x: 3 * x**2, lambda x: 6 
       <p>
         Both templates return an ordinary <code>Network</code>, so you can keep adding to them.
         Arguments that vary by level take one number for every level or a list with one entry per level.
+        An entry can be an array to run a <a href="#batches">batch</a>: <code>omega=[np.linspace(-6, -1, 50), -6.0]</code>
+        gives 50 models that differ in the first level's ω. An argument that covers a single level, such as
+        <code>kappa</code> in a three-level binary HGF, takes the array directly.
       </p>
       <div class="api">
         <div class="sig"><span class="n">continuous_hgf</span>(n_levels=2, mu=0.0, pi=1.0, omega=-4.0, rho=0.0, kappa=1.0,
@@ -1043,18 +1067,28 @@ net.volatility_coupling("noise", "u")       # learn the observation noise as wel
       <div class="api">
         <div class="sig"><span class="n">Trajectories</span>(dict)   # {node_name: {field: np.ndarray}}</div>
         <div class="methods">
-          <div class="method"><code>traj["x2"]["mu"]</code><span>One array per tracked field, with one entry per trial.</span></div>
+          <div class="method"><code>traj["x2"]["mu"]</code><span>One array per tracked field, with one entry per trial: shape <code>(T,)</code>, or <code>(T, *batch_shape)</code> for a batch.</span></div>
           <div class="method"><code>traj.surprise</code><span>Array of per-trial surprise, summed over all inputs.</span></div>
-          <div class="method"><code>traj.total_surprise() → float</code><span>Sum of <code>surprise</code>, or <code>inf</code> if it is not finite.</span></div>
+          <div class="method"><code>traj.total_surprise() → float or array</code><span>Sum of <code>surprise</code> over trials, or <code>inf</code> if it is not finite. One value per model in a batch.</span></div>
+          <div class="method"><code>traj.batch_shape</code><span><code>()</code> for a single model, otherwise the shape of the batch, e.g. <code>(200,)</code>.</span></div>
         </div>
       </div>
       <div class="api">
         <div class="sig"><span class="n">NegativePrecisionError</span>(FloatingPointError)</div>
         <p class="prose">
           Raised when a posterior precision is ≤ 0 or not finite. That usually means the parameters
-          (ω, κ, coupling) are far outside a range that suits the data. It has <code>.node</code>
-          and <code>.value</code> attributes. A strongly curved \(g\) can cause it through the
-          \(-g''\delta\) term.
+          (ω, κ, coupling) are far outside a range that suits the data. It has <code>.node</code>,
+          <code>.value</code> and <code>.mask</code> attributes; in a batch, <code>.mask</code> marks
+          the models that failed (it is <code>None</code> for a single model). A strongly curved
+          \(g\) can cause it through the \(-g''\delta\) term.
+        </p>
+      </div>
+      <div class="api">
+        <div class="sig"><span class="n">VolatilityOverflowError</span>(OverflowError)</div>
+        <p class="prose">
+          Raised in a batch when <code>exp()</code> of a log-volatility overflows in some models, with
+          <code>.node</code> and <code>.mask</code>. A single model raises Python's own
+          <code>OverflowError</code>. Catch <code>OverflowError</code> to handle both.
         </p>
       </div>
       <div class="api">
@@ -1065,6 +1099,92 @@ net.volatility_coupling("noise", "u")       # learn the observation noise as wel
           writing a new node type: <code>edge.kind</code> is <code>"value"</code> or
           <code>"volatility"</code>, and <code>edge.strength</code> is α or κ.
         </p>
+      </div>
+    </section>
+
+    <!-- ================================================================ BATCHES -->
+    <section id="batches">
+      <div class="sec-head">
+        <span class="eyebrow">Guide · new in 0.2</span>
+        <h2>Running many models at once</h2>
+      </div>
+      <p>
+        Fitting parameters, comparing subjects and checking parameter recovery all mean running the
+        same network many times. Instead of a loop, give a parameter as an array with one value per
+        model. The network then runs every model together, with NumPy doing the arithmetic. Each
+        model gives the same results as when it runs on its own; only the speed changes.
+      </p>
+      <div class="code"><pre><code class="py">import numpy as np
+from ghgf import binary_hgf
+
+omega2 = np.linspace(-6, -1, 200)
+net = binary_hgf(3, omega=[omega2, -6.0], on_negative_precision="nan")
+traj = net.fit(u)                  # u: one input series, shared by all 200 models
+
+traj["x2"]["mu"].shape             # (n_trials, 200): one column per model
+net.surprise()                     # shape (200,): the total surprise of each model
+best = omega2[np.argmin(net.surprise())]</code></pre></div>
+
+      <h3>What can be an array</h3>
+      <div class="table-wrap">
+        <table class="ref">
+          <thead><tr><th>Where</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td>Node parameters: <code>mu</code>, <code>pi</code>, <code>omega</code>, <code>rho</code>, <code>autoconnection</code>, <code>eps</code></td><td><code>ContinuousStateNode("x", omega=np.linspace(-6, -2, 50))</code></td></tr>
+            <tr><td>Coupling strengths α and κ</td><td><code>net.volatility_coupling("x2", "x1", strength=kappas)</code></td></tr>
+            <tr><td>Template arguments</td><td><code>binary_hgf(3, omega=[omega2, -6.0], kappa=kappas)</code></td></tr>
+            <tr><td>Inputs: one series for every model, shape <code>(T,)</code>, or one column per model, shape <code>(T, n_models)</code></td><td><code>net.fit(data)</code> with one subject per column</td></tr>
+            <tr><td>Time steps: shape <code>(T,)</code> or <code>(T, n_models)</code></td><td><code>net.fit(data, time_steps=dt)</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Shapes follow NumPy broadcasting</h3>
+      <p>
+        The batch is whatever shape NumPy gets by broadcasting all the arrays together. Two arrays of
+        the same length pair up element by element: 50 values of ω₂ with 50 values of κ give 50
+        models, not 2,500. For every combination, put them on different axes:
+      </p>
+      <div class="code"><pre><code class="py">om2 = np.linspace(-6, 0, 17)[None, :]       # shape (1, 17)
+om3 = np.linspace(-12, -1, 15)[:, None]     # shape (15, 1)
+net = binary_hgf(3, omega=[om2, om3], on_negative_precision="nan")
+net.fit(u)
+net.surprise().shape                        # (15, 17): one total per grid point
+
+# every grid value for every subject: data has shape (T, n_subjects)
+net = binary_hgf(2, omega=np.linspace(-8, 0, 100)[:, None], on_negative_precision="nan")
+net.fit(data)
+net.surprise().shape                        # (100, n_subjects)</code></pre></div>
+      <p>
+        Trajectories then have shape <code>(T, *batch_shape)</code>, and
+        <code>traj.batch_shape</code> gives the batch's shape.
+      </p>
+
+      <h3>Missing data and errors</h3>
+      <p>
+        NaN in one column marks a missing trial for that model only. With
+        <code>on_negative_precision="nan"</code>, a model whose precision turns negative or whose
+        volatility overflows gets NaN beliefs and an <code>inf</code> total surprise, and the other
+        models carry on unaffected. With the default <code>"raise"</code>, one failing model stops the
+        whole batch, and the error's <code>.mask</code> marks which models failed.
+      </p>
+
+      <h3>Speed</h3>
+      <p>
+        The work per trial costs about the same for one model or a few thousand, so the gain grows
+        with the batch. On a laptop, 1,000 three-level binary HGFs over 500 trials took about
+        0.2 s, against about 8 s one at a time. Batches of a few hundred to a few thousand models
+        are typically 20 to 80 times faster than a loop. Beyond about 5,000 models the gain levels
+        off, so split very large grids into chunks. A single model still runs on plain Python
+        numbers, as fast as before.
+      </p>
+      <div class="note">
+        <b class="t">Custom nodes and coupling functions</b>
+        <span>
+          The built-in nodes and coupling functions all handle batches. Your own need the
+          <code>ghgf.ops</code> helpers instead of <code>math</code>; see
+          <a href="#extending">Supporting batches</a>. Without them they still work for single models.
+        </span>
       </div>
     </section>
 
@@ -1084,17 +1204,35 @@ net.volatility_coupling("noise", "u")       # learn the observation noise as wel
           <tbody>
             <tr><td><code>predict(t)</code></td><td>Set <code>mu_hat</code>, <code>pi_hat</code> and reset <code>observed = False</code>. Parents have already predicted: their <code>mu_prev</code> holds last trial's posterior and their <code>mu_hat</code> this trial's prediction.</td></tr>
             <tr><td><code>update()</code></td><td>Set the posterior. For a Gaussian node, call <code>self._gather_and_update()</code>; it sums the children's messages and sets <code>observed</code>.</td></tr>
-            <tr><td><code>value_message(edge)</code></td><td>Return a <code>Message(precision, mean)</code> for value parent <code>edge.parent</code>, or <code>None</code> when not observed.</td></tr>
+            <tr><td><code>value_message(edge)</code></td><td>Return the message for value parent <code>edge.parent</code>: build it with <code>self.make_message(precision, mean)</code>, which returns <code>None</code> when nothing was observed.</td></tr>
             <tr><td><code>volatility_message(edge)</code></td><td>The same for a volatility parent.</td></tr>
             <tr><td><code>volatility_message_dependencies()</code></td><td>Nodes that must update before the volatility message can be sent. Default <code>[self]</code>.</td></tr>
             <tr><td><code>check_value_parent(p)</code>, <code>check_volatility_parent(p)</code>, <code>check_value_child(c)</code>, <code>check_volatility_child(c)</code></td><td>Raise <code>TypeError</code> to refuse a coupling. The defaults refuse all parents and accept all children.</td></tr>
             <tr><td><code>reset()</code></td><td>Restore the initial state.</td></tr>
             <tr><td><code>TRACKED</code>, <code>CAN_BE_PARENT</code>, <code>is_input</code></td><td>Fields recorded per trial, whether the node may be a parent, and whether it takes observations (then also implement <code>observe(value)</code> and <code>surprise()</code>).</td></tr>
+            <tr><td><code>make_message(precision, mean)</code> (provided)</td><td>Wraps a prediction error as a <code>Message</code>. Returns <code>None</code> when the node saw nothing, and gives zero weight to the models of a batch that had no data.</td></tr>
           </tbody>
         </table>
       </div>
+      <h3>Supporting batches</h3>
       <p>
-        Tutorial 05 builds a complete custom node type, step by step.
+        In a <a href="#batches">batch</a> the same methods receive arrays instead of numbers, and
+        <code>observed</code> can be a boolean array. A node works both ways if it:
+      </p>
+      <ol class="prose">
+        <li>computes with <code>ghgf.ops</code> (<code>ops.exp</code>, <code>ops.log</code>,
+          <code>ops.where</code>, …) or NumPy instead of <code>math</code>. The <code>ops</code>
+          functions use fast <code>math</code> for plain numbers;</li>
+        <li>reads inputs with <code>ops.read_observation(value)</code>, which returns
+          <code>(value, observed)</code> for numbers and arrays alike;</li>
+        <li>builds messages with <code>self.make_message(precision, mean)</code>;</li>
+        <li>masks per-model results with <code>ops.where(self.observed, result, fallback)</code>
+          instead of <code>if self.observed:</code>.</li>
+      </ol>
+      <p>
+        A node written only with <code>math</code> still works for single models. Tutorial 05
+        builds a complete custom node type, a Poisson input for count data, that follows these rules
+        and runs in a batch.
       </p>
     </section>
 
@@ -1121,6 +1259,18 @@ def neg_log_lik(params, u):
 
 res = minimize(neg_log_lik, x0=[-3.0, -6.0], args=(u,), method="Nelder-Mead")
 print(res.x, res.fun)</code></pre></div>
+      <p>
+        A grid shows the whole landscape and does not get stuck in a local minimum. With a
+        <a href="#batches">batch</a> it costs about as much as a few optimizer runs, and its best
+        point makes a good starting value:
+      </p>
+      <div class="code"><pre><code class="py">om2 = np.linspace(-8, 0, 81)[None, :]             # (1, 81)
+om3 = np.linspace(-12, -2, 41)[:, None]           # (41, 1)
+net = binary_hgf(3, omega=[om2, om3], on_negative_precision="nan")
+net.fit(u)
+S = net.surprise()                                # (41, 81): one total per grid point
+i3, i2 = np.unravel_index(np.argmin(S), S.shape)
+res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Nelder-Mead")</code></pre></div>
       <div class="note">
         <b class="t">Perceptual and response models</b>
         <span>
@@ -1165,17 +1315,23 @@ print(res.x, res.fun)</code></pre></div>
           \(\hat\pi_u\) only, not the full predictive variance \(1/\hat\pi_u + 1/\hat\pi_p\). It
           is the paper's quantity and works for comparing parameters on the same data. It is not
           the exact marginal log-likelihood.</li>
-        <li>Pure Python loops: about 10<sup>5</sup> node-updates per second, so a 300-trial,
-          three-level HGF fits in about 10 ms. That is fine for experiments and for fitting with an
-          optimizer. It is not vectorized across subjects or parameter grids.</li>
+        <li>A single model runs in pure Python: about 10<sup>5</sup> node-updates per second, so a
+          300-trial, three-level HGF fits in about 10 ms. Many models run much faster as a
+          <a href="#batches">batch</a>. There are no gradients, so fitting uses grids or
+          derivative-free optimizers such as Nelder–Mead.</li>
+        <li>All models of a batch share one network structure and one number of trials. Custom
+          nodes and coupling functions need the <code>ghgf.ops</code> helpers to run in a batch.</li>
       </ul>
       <h3>Validation</h3>
       <p>
-        <code>python test_ghgf.py</code> runs 13 checks. They match the binary and continuous HGFs
+        <code>python test_ghgf.py</code> runs 19 checks. They match the binary and continuous HGFs
         to the classic TAPAS equations (Mathys et al., 2011/2014) to 10<sup>−10</sup>, reduce one
         level to a Kalman filter, check nonlinear updates against a finite-difference Newton step,
         check the noise-parent equations, and cover the wiring rules, missing data, time steps and
-        negative-precision handling.
+        negative-precision handling. Six of them check that every model of a batch matches the same
+        model run on its own, to 10<sup>−12</sup>: with per-model data and missing values, every
+        coupling function, a network with noise, drift and shared volatility parents, a 2-D
+        parameter grid, and per-model error handling.
       </p>
     </section>
 
@@ -1199,8 +1355,8 @@ print(res.x, res.fun)</code></pre></div>
             <tr><td><code>01_getting_started</code></td><td>The binary HGF on a reversal-learning task, reading <code>Trajectories</code>, trial-by-trial <code>step()</code>, and how ω₂ changes the learning rate and the surprise.</td></tr>
             <tr><td><code>02_continuous_inputs</code></td><td>Continuous HGF on a random walk with changing volatility, uncertainty bands, irregular time steps, missing data, and a noise parent that learns the observation noise.</td></tr>
             <tr><td><code>03_custom_networks</code></td><td>Building from nodes: value vs volatility coupling, a shared volatility parent, a drift parent, tanh/softplus/ReLU coupling (and the dead-ReLU pitfall), autoconnection, update order, and what the wiring rules reject.</td></tr>
-            <tr><td><code>04_fitting_parameters</code></td><td>Surprise as a negative log-likelihood, a robust objective, grid and Nelder–Mead fits of ω₂, ω₃ and κ, surprise landscapes, and a parameter-recovery study.</td></tr>
-            <tr><td><code>05_extending_ghgf</code></td><td>Custom coupling functions with derivative checks, the node contract, and a new <code>PoissonInputNode</code> for count data, checked against a Newton step and used in a Poisson HGF.</td></tr>
+            <tr><td><code>04_fitting_parameters</code></td><td>Surprise as a negative log-likelihood, a robust objective, grid and Nelder–Mead fits of ω₂, ω₃ and κ, surprise landscapes computed as batches, and a parameter-recovery study with a grid search over every dataset in one batch.</td></tr>
+            <tr><td><code>05_extending_ghgf</code></td><td>Custom coupling functions with derivative checks, the node contract, and a new <code>PoissonInputNode</code> for count data, checked against a Newton step, used in a Poisson HGF, and run as a batch.</td></tr>
           </tbody>
         </table>
       </div>

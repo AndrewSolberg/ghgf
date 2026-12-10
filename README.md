@@ -60,13 +60,27 @@ traj = net.fit({"u": data})
 print(net.summary())
 ```
 
+Run many models at once by giving a parameter as an array, one value per model:
+
+```python
+omega2 = np.linspace(-6, -1, 200)
+net = binary_hgf(3, omega=[omega2, -6.0], on_negative_precision="nan")
+net.fit(u)                                   # all 200 models in one pass
+best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per model
+```
+
+Inputs can also have one column per model, for example one subject per column. Each model gives the same
+results as when it runs on its own; batches of a few hundred to a few thousand models are typically 20 to 80
+times faster than a loop.
+
 ## Features
 
 - Node types: continuous state, continuous input (with optional noise parent), binary state, binary input
 - Value and volatility coupling, any number of parents and children per node
 - Nonlinear value coupling: linear, ReLU, saturation, tanh, sigmoid, softplus, square, or your own
 - Missing data (NaN), irregular time steps, trial-by-trial `step()` for online use
-- Checked against the classic HGF equations (TAPAS) to 1e-10
+- Batches: any parameter or input can be an array, to fit grids, groups of subjects or recovery studies in one pass
+- Checked against the classic HGF equations (TAPAS) to 1e-10, and batches against single models to 1e-12
 
 ## Repository contents
 

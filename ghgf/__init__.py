@@ -10,11 +10,12 @@ Couplings  : Network.value_coupling(parent, child, strength=alpha, coupling=g)
              Network.volatility_coupling(parent, child, strength=kappa)
 g(.)       : ghgf.coupling.linear / relu / tanh / sigmoid / softplus / saturation / square
 Templates  : continuous_hgf(...), binary_hgf(...)
+Batches    : pass any parameter as an array to run one model per value at once
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
-from . import coupling
+from . import coupling, ops
 from .builders import binary_hgf, continuous_hgf
 from .coupling import CouplingFunction
 from .network import Network, Trajectories
@@ -27,12 +28,13 @@ from .nodes import (
     Message,
     NegativePrecisionError,
     Node,
+    VolatilityOverflowError,
 )
 
 __all__ = [
     "Network", "Trajectories",
     "Node", "ContinuousStateNode", "ContinuousInputNode", "BinaryStateNode", "BinaryInputNode",
-    "Edge", "Message", "NegativePrecisionError",
-    "CouplingFunction", "coupling",
+    "Edge", "Message", "NegativePrecisionError", "VolatilityOverflowError",
+    "CouplingFunction", "coupling", "ops",
     "continuous_hgf", "binary_hgf",
 ]

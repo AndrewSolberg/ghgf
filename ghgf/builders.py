@@ -3,25 +3,41 @@
 Both return an ordinary ``Network``, so you can keep adding nodes and
 couplings to them, e.g. a noise parent on the input or a second child that
 shares a volatility parent.
+
+Per-level parameters take one value for all levels, or a list with one entry
+per level. An entry may itself be an array, to run a batch of models:
+``omega=[np.linspace(-6, -1, 50), -6.0]`` gives 50 models that differ in the
+first level's omega. A parameter that belongs to a single level (such as kappa
+in a 3-level binary HGF) can take the array directly: ``kappa=np.linspace(0.5, 2, 50)``.
 """
 
 from __future__ import annotations
 
 from typing import Sequence, Union
 
+import numpy as np
+
+from . import ops
 from .nodes import BinaryInputNode, BinaryStateNode, ContinuousInputNode, ContinuousStateNode
 from .network import Network
 
 Param = Union[float, Sequence[float]]
 
 
-def _per_level(value: Param, n: int, label: str) -> list[float]:
-    if isinstance(value, (int, float)):
-        return [float(value)] * n
-    vals = [float(v) for v in value]
+def _per_level(value: Param, n: int, label: str) -> list:
+    if isinstance(value, (int, float)) or (isinstance(value, np.ndarray) and value.ndim == 0):
+        return [ops.as_param(value, label)] * n
+    vals = list(value)
+    if n == 1 and len(vals) != 1:  # one level: the whole array is that level's batch
+        return [ops.as_param(value, label)]
     if len(vals) != n:
-        raise ValueError(f"{label}: expected {n} values, got {len(vals)}")
-    return vals
+        example = ", ".join(["np.linspace(-6, -2, 50)"] + ["-6.0"] * (n - 1))
+        raise ValueError(
+            f"{label}: expected one value per level ({n}), got {len(vals)}. To run a batch of "
+            f"models, pass a list with one entry per level; an entry can be an array, e.g. "
+            f"{label}=[{example}]"
+        )
+    return [ops.as_param(v, label) for v in vals]
 
 
 def continuous_hgf(
@@ -40,6 +56,7 @@ def continuous_hgf(
     mu, pi, omega, rho : one value for every level, or one per level (length n_levels)
     kappa              : volatility coupling strengths (length n_levels - 1)
     eps_u              : log-variance of the observation noise
+    Any value may be an array, with one entry per model of a batch.
     """
     if n_levels < 1:
         raise ValueError("n_levels must be >= 1")
@@ -75,6 +92,7 @@ def binary_hgf(
     mu, pi, omega, rho : for the continuous levels x2..x_n (length n_levels - 1)
     kappa              : volatility couplings x3->x2, x4->x3, ... (length n_levels - 2)
     alpha              : value coupling x2 -> x1 (kappa_bin, eqs. 80-86)
+    Any value may be an array, with one entry per model of a batch.
     """
     if n_levels < 2:
         raise ValueError("A binary HGF needs at least 2 levels")
