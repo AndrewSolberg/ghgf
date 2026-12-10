@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]  # 77+ understands license = "MIT" (PEP 639)
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ghgf"
+version = "0.1.0"
+description = "A modular generalized Hierarchical Gaussian Filter (Weber et al., 2026) in pure Python"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.21"]
+authors = [{ name = "Andrew Solberg" }]
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["hierarchical gaussian filter", "HGF", "bayesian", "predictive coding",
+            "computational psychiatry", "volatility", "belief updating"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+    "Operating System :: OS Independent",
+]
+
+[project.optional-dependencies]
+examples = ["matplotlib", "scipy"]
+
+# [project.urls]
+# Repository = "https://github.com/<you>/ghgf"
+
+[tool.setuptools]
+packages = ["ghgf"]   # only the package; demo, tests, docs and tutorials stay out of the wheel
