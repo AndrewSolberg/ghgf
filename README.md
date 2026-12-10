@@ -12,17 +12,18 @@ works out the update order itself.
 ## Install
 
 ```bash
-pip install "git+https://github.com/AndrewSolberg/ghgf"
+pip install ghgf
 ```
 
 Needs Python 3.9+ and NumPy (installed automatically). Add `[examples]` to also get Matplotlib and
 SciPy, which the demo and tutorials use:
 
 ```bash
-pip install "ghgf[examples] @ git+https://github.com/AndrewSolberg/ghgf"
+pip install "ghgf[examples]"
 ```
 
-In Colab or Jupyter, run `%pip install "git+https://github.com/AndrewSolberg/ghgf"` in a cell.
+In Colab or Jupyter, run `%pip install ghgf` in a cell. For the latest unreleased code, install
+from GitHub instead: `pip install "git+https://github.com/AndrewSolberg/ghgf"`.
 Full documentation, including an in-browser playground, is in `docs/index.html`.
 
 ## Quick start

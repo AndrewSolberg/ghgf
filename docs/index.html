@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ghgf Reference</title>
-<meta name="claude:search" content="Reference documentation for ghgf, a Python package implementing the generalized Hierarchical Gaussian Filter. It covers installation with pip, a quick start, an interactive playground that runs the filter in the browser, the model's equations, the full API, and guides to fitting and extending models. A long technical manual with a contents sidebar, code samples and diagrams.">
+<meta name="claude:search" content="Reference documentation for ghgf, a Python package implementing the generalized Hierarchical Gaussian Filter. It covers installation with pip install ghgf, a quick start, an interactive playground that runs the filter in the browser, the model's equations, the full API, and guides to fitting and extending models. A long technical manual with a contents sidebar, code samples and diagrams.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -318,20 +318,21 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
       <p>
         <code>ghgf</code> needs Python 3.9 or newer and NumPy 1.21 or newer. pip installs NumPy for
         you. Matplotlib and SciPy are optional: the demo and the tutorials use them for plots and
-        fitting. The source is on GitHub at
+        fitting. The package is on
+        <a href="https://pypi.org/project/ghgf/" target="_blank" rel="noopener">PyPI</a> and the source is on GitHub at
         <a href="https://github.com/AndrewSolberg/ghgf" target="_blank" rel="noopener">github.com/AndrewSolberg/ghgf</a>.
       </p>
 
       <h3>With pip</h3>
-      <div class="code"><pre><code class="sh">pip install "git+https://github.com/AndrewSolberg/ghgf"</code></pre></div>
+      <div class="code"><pre><code class="sh">pip install ghgf</code></pre></div>
       <p>To install Matplotlib and SciPy at the same time:</p>
-      <div class="code"><pre><code class="sh">pip install "ghgf[examples] @ git+https://github.com/AndrewSolberg/ghgf"</code></pre></div>
-      <p>To check that it worked (this should print <code>0.1.0</code>):</p>
+      <div class="code"><pre><code class="sh">pip install "ghgf[examples]"</code></pre></div>
+      <p>To check that it worked (this prints the installed version, such as <code>0.1.0</code>):</p>
       <div class="code"><pre><code class="sh">python -c "import ghgf; print(ghgf.__version__)"</code></pre></div>
 
       <h3>In Google Colab or Jupyter</h3>
       <p>Run this in a cell, then import <code>ghgf</code> as usual:</p>
-      <div class="code"><pre><code class="sh">%pip install "git+https://github.com/AndrewSolberg/ghgf"</code></pre></div>
+      <div class="code"><pre><code class="sh">%pip install ghgf</code></pre></div>
       <p>The <a href="#tutorials">tutorial notebooks</a> already include their own setup cell.</p>
 
       <h3>From a copy of the repository</h3>
@@ -346,9 +347,11 @@ python test_ghgf.py      # runs the tests
 python demo.py           # saves ghgf_demo.png</code></pre></div>
 
       <h3>Updating and removing</h3>
+      <p>To update to the latest release:</p>
+      <div class="code"><pre><code class="sh">pip install --upgrade ghgf</code></pre></div>
       <p>
-        The version number only changes at releases, so a plain <code>pip install --upgrade</code>
-        may not fetch newer commits. To get the latest code:
+        To get unreleased changes from GitHub (the version number only changes at releases, so
+        <code>--force-reinstall</code> is needed to replace an installed copy):
       </p>
       <div class="code"><pre><code class="sh">pip install --force-reinstall --no-deps "git+https://github.com/AndrewSolberg/ghgf"</code></pre></div>
       <p>To remove it: <code>pip uninstall ghgf</code>.</p>
