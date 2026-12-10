@@ -1,5 +1,8 @@
+<!DOCTYPE html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ghgf Reference</title>
+<meta name="claude:search" content="Reference documentation for ghgf, a Python package implementing the generalized Hierarchical Gaussian Filter. It covers installation with pip, a quick start, an interactive playground that runs the filter in the browser, the model's equations, the full API, and guides to fitting and extending models. A long technical manual with a contents sidebar, code samples and diagrams.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -252,6 +255,7 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
       </div>
       <ul class="toc" id="toc">
         <li><a href="#overview">Overview</a></li>
+        <li><a href="#install">Installation</a></li>
         <li><a href="#quickstart">Quick start</a></li>
         <li><a href="#playground">Playground</a></li>
         <li class="group">Concepts</li>
@@ -305,6 +309,59 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
       </div>
     </header>
 
+    <!-- ================================================================ INSTALLATION -->
+    <section id="install">
+      <div class="sec-head">
+        <span class="eyebrow">Get going</span>
+        <h2>Installation</h2>
+      </div>
+      <p>
+        <code>ghgf</code> needs Python 3.9 or newer and NumPy 1.21 or newer. pip installs NumPy for
+        you. Matplotlib and SciPy are optional: the demo and the tutorials use them for plots and
+        fitting. The source is on GitHub at
+        <a href="https://github.com/AndrewSolberg/ghgf" target="_blank" rel="noopener">github.com/AndrewSolberg/ghgf</a>.
+      </p>
+
+      <h3>With pip</h3>
+      <div class="code"><pre><code class="sh">pip install "git+https://github.com/AndrewSolberg/ghgf"</code></pre></div>
+      <p>To install Matplotlib and SciPy at the same time:</p>
+      <div class="code"><pre><code class="sh">pip install "ghgf[examples] @ git+https://github.com/AndrewSolberg/ghgf"</code></pre></div>
+      <p>To check that it worked (this should print <code>0.1.0</code>):</p>
+      <div class="code"><pre><code class="sh">python -c "import ghgf; print(ghgf.__version__)"</code></pre></div>
+
+      <h3>In Google Colab or Jupyter</h3>
+      <p>Run this in a cell, then import <code>ghgf</code> as usual:</p>
+      <div class="code"><pre><code class="sh">%pip install "git+https://github.com/AndrewSolberg/ghgf"</code></pre></div>
+      <p>The <a href="#tutorials">tutorial notebooks</a> already include their own setup cell.</p>
+
+      <h3>From a copy of the repository</h3>
+      <p>
+        Use this to change the code, or to run the demo and the tests. An <em>editable</em> install
+        (<code>-e</code>) means edits to the source take effect without reinstalling.
+      </p>
+      <div class="code"><pre><code class="sh">git clone https://github.com/AndrewSolberg/ghgf
+cd ghgf
+pip install -e ".[examples]"
+python test_ghgf.py      # runs the tests
+python demo.py           # saves ghgf_demo.png</code></pre></div>
+
+      <h3>Updating and removing</h3>
+      <p>
+        The version number only changes at releases, so a plain <code>pip install --upgrade</code>
+        may not fetch newer commits. To get the latest code:
+      </p>
+      <div class="code"><pre><code class="sh">pip install --force-reinstall --no-deps "git+https://github.com/AndrewSolberg/ghgf"</code></pre></div>
+      <p>To remove it: <code>pip uninstall ghgf</code>.</p>
+
+      <div class="note">
+        <b class="t">Without pip</b>
+        <span>
+          The package is plain Python and only needs NumPy. You can copy the <code>ghgf/</code>
+          folder next to your script, or onto <code>sys.path</code>, and import it from there.
+        </span>
+      </div>
+    </section>
+
     <!-- ================================================================ QUICK START -->
     <section id="quickstart">
       <div class="sec-head">
@@ -312,10 +369,10 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
         <h2>Quick start</h2>
       </div>
       <p>
-        The package has no install step. Put the <code>ghgf/</code> folder next to your script (or
-        on <code>sys.path</code>). It needs NumPy, and Matplotlib for plotting.
+        After <a href="#install">installing</a>, <code>import ghgf</code> works from anywhere. The
+        repository is laid out like this:
       </p>
-      <div class="code"><pre><code class="py">generalized_HGF/
+      <div class="code"><pre><code class="py">ghgf/                    # the repository
 ├── ghgf/
 │   ├── __init__.py      # public API
 │   ├── nodes.py         # node types, Edge, Message
@@ -325,7 +382,10 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
 ├── demo.py              # python demo.py
 ├── test_ghgf.py         # python test_ghgf.py
 ├── tutorials/           # Colab notebooks
-└── docs/index.html      # this page</code></pre></div>
+├── docs/index.html      # this page
+├── pyproject.toml       # package metadata for pip
+├── README.md
+└── LICENSE              # MIT</code></pre></div>
 
       <h3>From a template</h3>
       <div class="code"><pre><code class="py">import numpy as np
@@ -1144,7 +1204,7 @@ print(res.x, res.fun)</code></pre></div>
     </section>
 
     <footer>
-      <span>ghgf · a modular gHGF in pure Python. Method: Weber, Waade, Legrand, Mølgaard &amp; Mathys (2026), arXiv:2305.10937. The reference implementation by the authors is <a href="https://github.com/ComputationalPsychiatry/pyhgf" target="_blank" rel="noopener">pyhgf</a>.</span>
+      <span>ghgf · a modular gHGF in pure Python · MIT license · <a href="https://github.com/AndrewSolberg/ghgf" target="_blank" rel="noopener">source on GitHub</a>. Method: Weber, Waade, Legrand, Mølgaard &amp; Mathys (2026), arXiv:2305.10937. The reference implementation by the authors is <a href="https://github.com/ComputationalPsychiatry/pyhgf" target="_blank" rel="noopener">pyhgf</a>.</span>
     </footer>
   </main>
 </div>

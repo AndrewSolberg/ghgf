@@ -24,8 +24,9 @@ classifiers = [
 [project.optional-dependencies]
 examples = ["matplotlib", "scipy"]
 
-# [project.urls]
-# Repository = "https://github.com/<you>/ghgf"
+[project.urls]
+Repository = "https://github.com/AndrewSolberg/ghgf"
+Issues = "https://github.com/AndrewSolberg/ghgf/issues"
 
 [tool.setuptools]
 packages = ["ghgf"]   # only the package; demo, tests, docs and tutorials stay out of the wheel
