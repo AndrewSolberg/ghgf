@@ -4,255 +4,154 @@
 <title>ghgf Reference</title>
 <meta name="claude:search" content="Reference documentation for ghgf, a Python package implementing the generalized Hierarchical Gaussian Filter. It covers installation with pip install ghgf, a quick start, an interactive playground that runs the filter in the browser, the model's equations, the full API, and guides to running batches of models, fitting and extending. A long technical manual with a contents sidebar, code samples and diagrams.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Instrument+Sans:wght@500;600;700&display=swap">
 <script>
   window.MathJax = {
     tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
-    svg: { fontCache: "global" },
+    svg: { fontCache: "global", displayAlign: "left", displayIndent: "20px" },
     options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] }
   };
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
 <style>
-/* Layout: sticky contents rail on the left, one reading column (~68ch) on the right;
-   wide items (playground, tables, diagrams) may break out to the full content width.
-   Colour carries meaning everywhere: blue = value / belief, orange = volatility. */
-:root {
-  --bg: #f4f6f9;
-  --surface: #ffffff;
-  --ink: #132033;
-  --muted: #56637a;
-  --line: #d9e0e9;
-  --code-bg: #eaeff5;
-  --value: #2358c3;
-  --value-soft: rgba(35, 88, 195, 0.12);
-  --vol: #c4531c;
-  --vol-soft: rgba(196, 83, 28, 0.12);
-  --pe: #1d8358;
-  --warn: #9a5b00;
-  --warn-soft: rgba(154, 91, 0, 0.1);
-  --tok-kw: #7b3fb3;
-  --tok-str: #1d7a4f;
-  --tok-num: #b0491a;
-  --tok-com: #6f7c90;
-  --font-display: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
-  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
-  --step--1: 0.84rem;
-  --step-0: 1rem;
-  --step-1: 1.2rem;
-  --step-2: 1.5rem;
-  --step-3: 2.1rem;
-  --radius: 6px;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0e131a; --surface: #151c26; --ink: #e4e9f1; --muted: #97a3b6; --line: #273242;
-    --code-bg: #1a2330; --value: #74a0f6; --value-soft: rgba(116, 160, 246, 0.16);
-    --vol: #f0915c; --vol-soft: rgba(240, 145, 92, 0.16); --pe: #4cc38a; --warn: #e0a64a;
-    --warn-soft: rgba(224, 166, 74, 0.12); --tok-kw: #c79bf2; --tok-str: #6fd3a0; --tok-num: #f2a374; --tok-com: #7f8ba0;
-    color-scheme: dark;
+  :root { color-scheme: dark; scroll-padding-top: 20px; }
+  :root:has(.swap) { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { --bg: #000; --text: #fff; --muted: #a3a3a3; --fill: #1f1f1f; --hover: #3a3a3a; --line: #6b6b6b;
+         --value: #74a0f6; --vol: #f0915c; --band: rgba(116, 160, 246, 0.25);
+         --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+         margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui; }
+  body.swap { --bg: #ececec; --text: #000; --muted: #5c5c5c; --fill: #fff; --hover: #d4d4d4; --line: #878787;
+              --value: #2358c3; --vol: #b14b19; --band: rgba(35, 88, 195, 0.18); }
+  h1, h2, h3, p, ul, ol, figure, pre { margin: 0; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 18px; }
+  h3 { font-size: 14px; }
+  a { color: inherit; }
+  code, .sig { font-family: var(--mono); font-size: 13px; }
+  .hint, .hint code { color: var(--muted); font-size: 12.5px; }
+  :focus-visible { outline: 2px solid; outline-offset: 2px; }
+
+  nav a { padding: 4px 7px; white-space: nowrap; }
+  nav a:hover { background: var(--hover); }
+  .top { position: absolute; top: 20px; right: max(20px, 50% - 860px); display: flex; align-items: center; gap: 16px; }
+
+  .frame { display: grid; grid-template-columns: 230px minmax(0, 1000px); gap: 50px; padding-right: 20px; }
+  .rail { position: sticky; top: 0; height: 100vh; padding: 80px 0 20px 13px; border-right: 1px solid var(--line); overflow-y: auto; }
+  .rail summary { display: none; }
+  .toc { display: grid; gap: 0; justify-items: start; padding: 0; list-style: none; }
+  .toc a { display: block; }
+  .toc .active { font-weight: 600; }
+  .toc .sub { padding-left: 14px; }
+  .toc .group { padding: 14px 7px 2px; color: var(--muted); font-size: 12.5px; }
+
+  main { padding: 80px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  main > *, .api, .sub-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .api, .sub-block, h3 { margin-top: 14px; }
+  .api h3, .sub-block h3 { margin-top: 0; }
+  p, ul, ol, figcaption, .note { max-width: 640px; }
+  ul, ol { display: grid; gap: 6px; padding-left: 20px; }
+
+  button, summary { height: 32px; padding: 0 10px; border: 0; border-radius: 5px; background: var(--fill); color: var(--text);
+                    font: 600 14px system-ui; cursor: pointer; transition: transform 0.06s; }
+  button:hover, summary:hover { background: var(--hover); }
+  button:active, summary:active { transform: scale(0.9); }
+  button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  #swap { width: 38px; height: 38px; padding: 0; font-size: 21px; }
+
+  select { height: 27px; padding: 0 8px; border: 0; border-radius: 5px; background: var(--fill); color: var(--text); font: 600 13px system-ui; cursor: pointer; }
+  select:hover { background: var(--hover); }
+  @supports (appearance: base-select) {
+    select, ::picker(select) { appearance: base-select; }
+    select { min-height: 0; align-items: center; }
+    select::picker-icon { content: "▾"; font-size: 20px; line-height: 14px; transform: rotate(90deg); transition: transform 0.25s; }
+    select:open::picker-icon { transform: none; }
+    ::picker(select) { padding: 0; border: 0; border-radius: 5px; background: var(--hover); color: var(--text); clip-path: inset(0 0 100% 0);
+                       transition: clip-path 0.25s, display 0.25s allow-discrete, overlay 0.25s allow-discrete; }
+    ::picker(select):popover-open { clip-path: inset(0); }
+    @starting-style { ::picker(select):popover-open { clip-path: inset(0 0 100% 0); } }
+    option { min-height: 0; padding: 6px 12px; font-weight: 400; }
+    option:checked { font-weight: 600; }
+    option:hover, option:focus-visible { outline: 0; background: var(--text); color: var(--bg); }
+    option::checkmark { display: none; }
   }
-}
-:root[data-theme="dark"] {
-  --bg: #0e131a; --surface: #151c26; --ink: #e4e9f1; --muted: #97a3b6; --line: #273242;
-  --code-bg: #1a2330; --value: #74a0f6; --value-soft: rgba(116, 160, 246, 0.16);
-  --vol: #f0915c; --vol-soft: rgba(240, 145, 92, 0.16); --pe: #4cc38a; --warn: #e0a64a;
-  --warn-soft: rgba(224, 166, 74, 0.12); --tok-kw: #c79bf2; --tok-str: #6fd3a0; --tok-num: #f2a374; --tok-com: #7f8ba0;
-  color-scheme: dark;
-}
 
-*, *::before, *::after { box-sizing: border-box; }
-html { scroll-padding-top: 1rem; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: var(--step-0);
-  line-height: 1.6;
-  -webkit-text-size-adjust: 100%;
-}
-table { font-size: inherit; }
-a { color: var(--value); text-underline-offset: 2px; }
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
-  outline: 2px solid var(--value); outline-offset: 2px;
-}
-h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.2; text-wrap: balance; margin: 0; }
-h1 { font-size: var(--step-3); font-weight: 700; letter-spacing: -0.01em; }
-h2 { font-size: var(--step-2); font-weight: 600; }
-h3 { font-size: var(--step-1); font-weight: 600; }
-h4 { font-size: var(--step-0); font-weight: 600; }
-p, ul, ol { margin: 0; }
-ul, ol { padding-left: 1.3rem; display: grid; gap: 0.35rem; }
-code, pre, kbd { font-family: var(--font-mono); font-size: 0.88em; }
-:not(pre) > code { background: var(--code-bg); padding: 0.08em 0.35em; border-radius: 4px; overflow-wrap: anywhere; }
-.muted { color: var(--muted); }
-.eyebrow {
-  font-family: var(--font-mono); font-size: var(--step--1); text-transform: uppercase;
-  letter-spacing: 0.08em; color: var(--muted);
-}
+  .code { position: relative; }
+  pre { overflow-x: auto; line-height: 1.55; }
+  .code pre { padding: 12px 14px; border-radius: 5px; background: var(--fill); }
+  .copy { position: absolute; top: 7px; right: 7px; background: var(--bg); height: 27px; padding: 0 8px; font-size: 13px; }
+  .com { color: var(--muted); }
+  .sig { overflow-x: auto; white-space: pre; }
+  .sig .n { font-weight: 600; }
 
-/* ---------- frame ---------- */
-.frame {
-  display: grid;
-  grid-template-columns: 15.5rem minmax(0, 1fr);
-  gap: 3rem;
-  max-width: 76rem;
-  margin: 0 auto;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 2rem 4rem;
-}
-.rail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.5rem); align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; }
-.rail details { display: grid; }
-.rail summary { list-style: none; cursor: pointer; display: none; }
-.rail summary::-webkit-details-marker { display: none; }
-.brand { display: grid; gap: 0.2rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
-.brand b { font-family: var(--font-mono); font-size: 1.35rem; font-weight: 500; }
-.toc { list-style: none; padding: 0; display: grid; gap: 0.1rem; }
-.toc a {
-  display: block; padding: 0.28rem 0.6rem; border-radius: 4px; color: var(--muted);
-  text-decoration: none; font-size: 0.93rem; border-left: 2px solid transparent;
-}
-.toc a:hover { color: var(--ink); background: var(--code-bg); }
-.toc a.active { color: var(--ink); border-left-color: var(--value); background: var(--value-soft); }
-.toc .sub a { padding-left: 1.4rem; font-size: 0.86rem; }
-.toc .group { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 0.9rem 0.6rem 0.2rem; }
+  .table-wrap, .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 24px 6px 0; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: 12.5px; font-weight: 400; }
+  td code { white-space: nowrap; }
 
-main { display: grid; gap: 3.5rem; min-width: 0; }
-section { display: grid; gap: 1.1rem; min-width: 0; }
-section > p, section > ul, section > ol, .prose { max-width: 68ch; }
-.sec-head { display: grid; gap: 0.35rem; padding-top: 0.5rem; }
-.sub-block { display: grid; gap: 0.9rem; min-width: 0; }
+  .note { display: grid; gap: 4px; padding: 2px 0 2px 16px; border-left: 2px solid var(--line); }
+  .eq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 30px 40px; }
+  .eq-card { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; }
+  .eq { overflow: auto hidden; }
+  .methods { display: grid; gap: 12px; }
+  .method { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); gap: 4px 24px; }
+  figure { display: grid; gap: 14px; }
+  .scroll svg { display: block; max-width: 100%; height: auto; }
 
-/* ---------- hero ---------- */
-.hero { display: grid; gap: 1.2rem; padding-bottom: 2rem; border-bottom: 1px solid var(--line); }
-.hero .lede { font-size: 1.12rem; max-width: 62ch; color: var(--ink); }
-.hero .cite { font-size: 0.92rem; color: var(--muted); max-width: 70ch; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.chip {
-  font-family: var(--font-mono); font-size: 0.78rem; padding: 0.2rem 0.55rem; border-radius: 999px;
-  border: 1px solid var(--line); color: var(--muted); background: var(--surface);
-}
-.chip.v { color: var(--value); border-color: var(--value); }
-.chip.o { color: var(--vol); border-color: var(--vol); }
+  .lab { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; }
+  .lab > div, .ctl-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+  .ctl { display: grid; gap: 4px; justify-items: start; }
+  .ctl label { display: flex; justify-content: space-between; gap: 8px; width: 100%; }
+  .ctl output { font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; margin: 0; accent-color: var(--text); }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 30px; }
+  .stat { display: grid; }
+  .stat b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .chart { display: grid; gap: 6px; }
+  .chart-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .legend i { display: inline-block; width: 14px; margin-right: 6px; border-top: 2px solid; vertical-align: middle; }
+  .legend .dash { border-top-style: dashed; }
+  .legend .dot { width: 6px; height: 6px; border: 0; border-radius: 50%; background: currentColor; }
+  canvas { display: block; width: 100%; touch-action: pan-y; }
+  [hidden] { display: none !important; }
 
-/* ---------- code ---------- */
-.code { position: relative; min-width: 0; }
-.code pre {
-  margin: 0; background: var(--code-bg); border-radius: var(--radius); padding: 0.9rem 1rem;
-  overflow-x: auto; line-height: 1.55; font-size: 0.86rem; tab-size: 4;
-}
-.code .copy {
-  position: absolute; top: 0.45rem; right: 0.45rem; font: 500 0.72rem var(--font-mono);
-  background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: 4px;
-  padding: 0.15rem 0.45rem; cursor: pointer; opacity: 0.85;
-}
-.code .copy:hover { color: var(--ink); opacity: 1; }
-.tok-kw { color: var(--tok-kw); }
-.tok-str { color: var(--tok-str); }
-.tok-num { color: var(--tok-num); }
-.tok-com { color: var(--tok-com); font-style: italic; }
-
-/* ---------- tables ---------- */
-.table-wrap { overflow-x: auto; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-table.ref { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
-table.ref th, table.ref td { text-align: left; vertical-align: top; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--line); }
-table.ref tr:last-child td { border-bottom: 0; }
-table.ref th { font-family: var(--font-mono); font-weight: 500; font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--code-bg); }
-table.ref td:first-child { white-space: nowrap; }
-table.ref td code { white-space: nowrap; }
-.num { font-variant-numeric: tabular-nums; }
-
-/* ---------- callouts ---------- */
-.note { border-left: 3px solid var(--value); background: var(--value-soft); padding: 0.75rem 1rem; border-radius: 0 var(--radius) var(--radius) 0; max-width: 72ch; display: grid; gap: 0.4rem; }
-.note.warn { border-left-color: var(--warn); background: var(--warn-soft); }
-.note b.t { font-family: var(--font-display); }
-
-/* ---------- equations ---------- */
-.eq-card { display: grid; gap: 0.6rem; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 1rem 1.1rem; min-width: 0; }
-.eq-card .eq { overflow-x: auto; overflow-y: hidden; }
-.eq-card header { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; align-items: baseline; justify-content: space-between; }
-.eq-ref { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
-.eq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 0.9rem; }
-.tag-v, .tag-o, .tag-p { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.05rem 0.45rem; border-radius: 3px; }
-.tag-v { background: var(--value-soft); color: var(--value); }
-.tag-o { background: var(--vol-soft); color: var(--vol); }
-.tag-p { background: var(--code-bg); color: var(--muted); }
-
-/* ---------- API ---------- */
-.api { display: grid; gap: 0.9rem; border-top: 1px solid var(--line); padding-top: 1.2rem; min-width: 0; }
-.sig { font-family: var(--font-mono); font-size: 0.92rem; overflow-x: auto; white-space: pre; background: var(--code-bg); padding: 0.6rem 0.85rem; border-radius: var(--radius); }
-.sig .n { color: var(--value); font-weight: 500; }
-.methods { display: grid; gap: 0.7rem; }
-.method { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 0.4rem 1.2rem; padding: 0.55rem 0; border-bottom: 1px dashed var(--line); }
-.method:last-child { border-bottom: 0; }
-.method code { white-space: normal; }
-
-/* ---------- diagrams ---------- */
-.figure { display: grid; gap: 0.6rem; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius); padding: 1rem; min-width: 0; }
-.figure .scroll { overflow-x: auto; }
-.figure svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
-.figure figcaption { font-size: 0.9rem; color: var(--muted); max-width: 72ch; }
-svg text { font-family: var(--font-mono); }
-
-/* ---------- playground ---------- */
-.lab { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-width: 0; overflow: hidden; }
-.lab-controls { padding: 1.1rem; border-right: 1px solid var(--line); display: grid; gap: 1rem; align-content: start; background: var(--bg); }
-.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.seg button { font: 500 0.88rem var(--font-body); padding: 0.45rem; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-.ctl { display: grid; gap: 0.25rem; }
-.ctl label { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.88rem; }
-.ctl label output { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
-.ctl .hint { font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
-.ctl input[type="range"] { width: 100%; accent-color: var(--value); }
-.ctl.o input[type="range"] { accent-color: var(--vol); }
-.ctl select { font: inherit; font-size: 0.88rem; padding: 0.35rem; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
-.btn { font: 500 0.88rem var(--font-body); padding: 0.45rem 0.8rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
-.btn:hover { border-color: var(--muted); }
-.lab-out { padding: 1.1rem; display: grid; gap: 0.9rem; min-width: 0; }
-.stats { display: flex; flex-wrap: wrap; gap: 0.5rem 1.6rem; }
-.stat { display: grid; }
-.stat span { font-size: 0.75rem; color: var(--muted); font-family: var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; }
-.stat b { font-family: var(--font-mono); font-weight: 500; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.chart { display: grid; gap: 0.2rem; min-width: 0; }
-.chart-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; font-size: 0.85rem; }
-.legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; color: var(--muted); font-size: 0.8rem; }
-.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 0.35rem; }
-.legend i.dot { width: 6px; height: 6px; border-radius: 50%; }
-canvas { display: block; width: 100%; max-width: 100%; touch-action: pan-y; }
-.lab-err { color: var(--warn); font-size: 0.88rem; }
-
-footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--muted); font-size: 0.88rem; display: grid; gap: 0.4rem; }
-
-@media (max-width: 960px) {
-  .frame { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding-block: 1rem 3rem; }
-  .rail { position: static; max-height: none; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0.75rem 0.9rem; }
-  .rail summary { display: flex; justify-content: space-between; font-family: var(--font-display); font-weight: 600; }
-  .rail details:not([open]) .toc, .rail details:not([open]) .brand { display: none; }
-  .rail details[open] summary { margin-bottom: 0.8rem; }
-  .lab { grid-template-columns: minmax(0, 1fr); }
-  .lab-controls { border-right: 0; border-bottom: 1px solid var(--line); }
-  .method { grid-template-columns: minmax(0, 1fr); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  html { scroll-behavior: smooth; }
-}
+  @media (max-width: 960px) {
+    .frame, .lab, .method { grid-template-columns: minmax(0, 1fr); }
+    .frame { gap: 40px; padding-left: 20px; }
+    .rail { position: static; height: auto; padding: 80px 0 0; border: 0; }
+    main { padding-top: 0; }
+    .rail summary { display: flex; align-items: center; gap: 4px; width: max-content; }
+    .rail summary::after { content: "▾"; font-size: 20px; line-height: 14px; transform: rotate(90deg); transition: transform 0.25s; }
+    .rail [open] summary { margin-bottom: 10px; }
+    .rail [open] summary::after { transform: none; }
+  }
+  @media (max-width: 840px) { .top { top: 10px; left: 5px; right: 12px; justify-content: space-between; } }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  @media (prefers-reduced-motion: reduce) { select::picker-icon, ::picker(select), .rail summary::after { transition: none; } }
 </style>
+
+<body>
+<nav class="top"><a href="https://andrewsolberg.com/">Andrew Solberg</a> <button id="swap" aria-label="Swap dark and light">◐</button></nav>
+<script>
+  const themeKey = "cubelab:theme";
+  try { document.body.classList.toggle("swap", localStorage.getItem(themeKey) === '"light"'); } catch {}
+  swap.onclick = () => {
+    const light = document.body.classList.toggle("swap");
+    try { localStorage.setItem(themeKey, light ? '"light"' : '"dark"'); } catch {}
+  };
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button, summary");
+    if (b && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      b.animate({ transform: ["scale(0.9)", "scale(1.05)", "scale(1)"] }, { duration: 260, easing: "ease-out" });
+  });
+</script>
 
 <div class="frame">
   <nav class="rail" aria-label="Contents">
     <details id="toc-details" open>
-      <summary>Contents <span class="muted">☰</span></summary>
-      <div class="brand">
-        <b>ghgf</b>
-        <span class="muted" style="font-size:.85rem">Modular generalized Hierarchical Gaussian Filter</span>
-      </div>
+      <summary>Contents</summary>
       <ul class="toc" id="toc">
         <li><a href="#overview">Overview</a></li>
         <li><a href="#install">Installation</a></li>
@@ -283,40 +182,29 @@ footer { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--mu
   </nav>
 
   <main>
-    <!-- ================================================================ OVERVIEW -->
-    <header class="hero" id="overview">
-      <span class="eyebrow">Python package · v0.2 · pure NumPy</span>
+    <header id="overview">
       <h1>ghgf: a modular generalized Hierarchical Gaussian Filter</h1>
-      <p class="lede">
+      <p>
         Build belief-updating models out of small nodes. Each node predicts its next value, then
         corrects that prediction from the errors its children send up.
-        Parents can predict a child's <strong style="color:var(--value)">value</strong> or its
-        <strong style="color:var(--vol)">volatility</strong>, and the network works out the update order.
+        Parents can predict a child's <strong>value</strong> or its
+        <strong>volatility</strong>, and the network works out the update order.
       </p>
-      <p class="cite">
+      <p class="hint">
         Implements Weber, L. A., Waade, P. T., Legrand, N., Mølgaard, A. M., &amp; Mathys, C. (2026).
         <em>The generalized Hierarchical Gaussian Filter.</em>
         <a href="https://arxiv.org/abs/2305.10937" target="_blank" rel="noopener">arXiv:2305.10937</a>.
         Equation numbers on this page refer to that paper (v3).
       </p>
-      <div class="chips">
-        <span class="chip v">value coupling</span>
-        <span class="chip o">volatility coupling</span>
-        <span class="chip">nonlinear g(·)</span>
-        <span class="chip">binary &amp; continuous inputs</span>
-        <span class="chip">noise parents</span>
-        <span class="chip">missing data</span>
-        <span class="chip">irregular time steps</span>
-        <span class="chip">batches of models</span>
-      </div>
+      <p>
+        It supports value and volatility coupling, nonlinear coupling functions, binary and continuous inputs,
+        noise parents, missing data, irregular time steps and batches of models.
+      </p>
+      <p class="hint">Version 0.2. Pure Python and NumPy.</p>
     </header>
 
-    <!-- ================================================================ INSTALLATION -->
     <section id="install">
-      <div class="sec-head">
-        <span class="eyebrow">Get going</span>
-        <h2>Installation</h2>
-      </div>
+      <h2>Installation</h2>
       <p>
         <code>ghgf</code> needs Python 3.9 or newer and NumPy 1.21 or newer. pip installs NumPy for
         you. Matplotlib and SciPy are optional: the demo and the tutorials use them for plots and
@@ -359,7 +247,7 @@ python demo.py           # saves ghgf_demo.png</code></pre></div>
       <p>To remove it: <code>pip uninstall ghgf</code>.</p>
 
       <div class="note">
-        <b class="t">Without pip</b>
+        <b>Without pip</b>
         <span>
           The package is plain Python and only needs NumPy. You can copy the <code>ghgf/</code>
           folder next to your script, or onto <code>sys.path</code>, and import it from there.
@@ -367,12 +255,8 @@ python demo.py           # saves ghgf_demo.png</code></pre></div>
       </div>
     </section>
 
-    <!-- ================================================================ QUICK START -->
     <section id="quickstart">
-      <div class="sec-head">
-        <span class="eyebrow">Get going</span>
-        <h2>Quick start</h2>
-      </div>
+      <h2>Quick start</h2>
       <p>
         After <a href="#install">installing</a>, <code>import ghgf</code> works from anywhere. The
         repository is laid out like this:
@@ -433,12 +317,8 @@ net.fit(u)
 best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per model</code></pre></div>
     </section>
 
-    <!-- ================================================================ PLAYGROUND -->
     <section id="playground">
-      <div class="sec-head">
-        <span class="eyebrow">Interactive</span>
-        <h2>Playground</h2>
-      </div>
+      <h2>Playground</h2>
       <p>
         Change the parameters and the filter reruns at once on simulated data. The page runs a
         JavaScript port of the package's update equations, checked against the Python output to
@@ -446,24 +326,24 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
       </p>
 
       <div class="lab" id="lab">
-        <div class="lab-controls">
-          <div class="seg" role="group" aria-label="Model">
+        <div>
+          <div class="buttons" role="group" aria-label="Model">
             <button type="button" id="m-binary" aria-pressed="true">Binary</button>
             <button type="button" id="m-cont" aria-pressed="false">Continuous</button>
           </div>
 
-          <div id="ctl-binary" class="ctl-group" style="display:grid;gap:1rem">
+          <div id="ctl-binary" class="ctl-group">
             <div class="ctl">
               <label for="b-om2">ω₂ · tonic volatility of x₂ <output id="b-om2-o"></output></label>
               <input type="range" id="b-om2" min="-8" max="0" step="0.1" value="-3">
               <span class="hint">Higher ω₂, faster learning about the outcome probability.</span>
             </div>
-            <div class="ctl o">
+            <div class="ctl">
               <label for="b-om3">ω₃ · tonic volatility of x₃ <output id="b-om3-o"></output></label>
               <input type="range" id="b-om3" min="-10" max="-1" step="0.1" value="-6">
               <span class="hint">How fast the belief about volatility can change.</span>
             </div>
-            <div class="ctl o">
+            <div class="ctl">
               <label for="b-ka">κ · volatility coupling x₃→x₂ <output id="b-ka-o"></output></label>
               <input type="range" id="b-ka" min="0" max="2.5" step="0.05" value="1">
             </div>
@@ -477,21 +357,21 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
             </div>
           </div>
 
-          <div id="ctl-cont" class="ctl-group" style="display:none;gap:1rem">
+          <div id="ctl-cont" class="ctl-group" hidden>
             <div class="ctl">
               <label for="c-om1">ω₁ · tonic volatility of x₁ <output id="c-om1-o"></output></label>
               <input type="range" id="c-om1" min="-8" max="1" step="0.1" value="-4">
             </div>
-            <div class="ctl o">
+            <div class="ctl">
               <label for="c-om2">ω₂ · tonic volatility of x₂ <output id="c-om2-o"></output></label>
               <input type="range" id="c-om2" min="-10" max="-1" step="0.1" value="-5">
             </div>
-            <div class="ctl o">
+            <div class="ctl">
               <label for="c-ka">κ · volatility coupling x₂→x₁ <output id="c-ka-o"></output></label>
               <input type="range" id="c-ka" min="0" max="2.5" step="0.05" value="1">
             </div>
             <div class="ctl">
-              <label for="c-eps">ε<sub>u</sub> · observation noise (log-var) <output id="c-eps-o"></output></label>
+              <label for="c-eps"><span>ε<sub>u</sub> · observation noise (log-var)</span> <output id="c-eps-o"></output></label>
               <input type="range" id="c-eps" min="-6" max="1" step="0.1" value="-3.2">
             </div>
             <div class="ctl">
@@ -501,39 +381,35 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
             </div>
           </div>
 
-          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-            <button type="button" class="btn" id="reseed">New data</button>
-            <button type="button" class="btn" id="reset-params">Reset parameters</button>
+          <div class="buttons">
+            <button type="button" id="reseed">New data</button>
+            <button type="button" id="reset-params">Reset parameters</button>
           </div>
-          <span class="hint muted" style="font-size:.78rem">Seed <span id="seed-o" class="num"></span></span>
+          <span class="hint">Seed <span id="seed-o"></span></span>
         </div>
 
-        <div class="lab-out">
+        <div>
           <div class="stats">
-            <div class="stat"><span>Total surprise</span><b id="st-surprise">–</b></div>
-            <div class="stat"><span>Mean surprise / trial</span><b id="st-mean">–</b></div>
-            <div class="stat"><span>Trials</span><b id="st-n">–</b></div>
+            <div class="stat"><span class="hint">Total surprise</span><b id="st-surprise">–</b></div>
+            <div class="stat"><span class="hint">Mean surprise / trial</span><b id="st-mean">–</b></div>
+            <div class="stat"><span class="hint">Trials</span><b id="st-n">–</b></div>
           </div>
           <div class="chart">
-            <div class="chart-title"><b id="ch1-title">Belief about the outcome</b><span class="legend" id="ch1-legend"></span></div>
+            <div class="chart-title"><b id="ch1-title">Belief about the outcome</b><span class="legend hint" id="ch1-legend"></span></div>
             <canvas id="ch1" height="230" aria-label="Belief trajectory chart" role="img"></canvas>
           </div>
           <div class="chart">
-            <div class="chart-title"><b id="ch2-title">Volatility belief</b><span class="legend" id="ch2-legend"></span></div>
+            <div class="chart-title"><b id="ch2-title">Volatility belief</b><span class="legend hint" id="ch2-legend"></span></div>
             <canvas id="ch2" height="140" aria-label="Volatility trajectory chart" role="img"></canvas>
           </div>
-          <p class="lab-err" id="lab-err" hidden></p>
+          <p id="lab-err" hidden></p>
           <div class="code"><pre><code class="py" id="lab-code"></code></pre></div>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================ MODEL -->
     <section id="model">
-      <div class="sec-head">
-        <span class="eyebrow">Concepts</span>
-        <h2>The generative model</h2>
-      </div>
+      <h2>The generative model</h2>
       <p>
         Every continuous state node \(x_a\) is a Gaussian random walk. Its value parents
         \(x_{b_i}\) shift where it moves, and its volatility parents \(x_{\check a_j}\) scale
@@ -543,7 +419,7 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
         \[ x_a^{(k)} \sim \mathcal N\!\Big( \lambda_a x_a^{(k-1)} + t^{(k)}\big(\rho_a + \textstyle\sum_i \alpha_{b_i,a}\, g_{b_i,a}(x_{b_i}^{(k)})\big),\;\; t^{(k)} \exp\!\big(\omega_a + \textstyle\sum_j \kappa_{\check a_j,a}\, x_{\check a_j}^{(k)}\big) \Big) \]
       </div></div>
       <div class="table-wrap">
-        <table class="ref">
+        <table>
           <thead><tr><th>Symbol</th><th>Argument</th><th>Meaning</th></tr></thead>
           <tbody>
             <tr><td>\(\omega_a\)</td><td><code>omega</code></td><td>Tonic volatility. The log-variance of the random walk when every volatility parent is at 0. Higher values give faster learning.</td></tr>
@@ -566,79 +442,70 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
       </p>
     </section>
 
-    <!-- ================================================================ TRIAL -->
     <section id="trial">
-      <div class="sec-head">
-        <span class="eyebrow">Concepts</span>
-        <h2>One trial, three steps</h2>
-      </div>
+      <h2>One trial, three steps</h2>
       <p>
         On every trial, every node runs the same three steps. The filter is exact for a single
         level and a local variational approximation above it.
       </p>
-      <ol class="prose">
+      <ol>
         <li><strong>Predict</strong> (top-down). Each node forms a prediction \(\hat\mu, \hat\pi\)
           from its own last posterior and its parents' last posteriors.</li>
         <li><strong>Update</strong> (bottom-up). Each node sums the contributions its children
           send up and forms its new posterior \(\mu, \pi\).</li>
         <li><strong>Send prediction errors</strong>. An updated node sends a
-          <span class="tag-v">value PE</span> \(\delta\) to its value parents and a
-          <span class="tag-o">volatility PE</span> \(\Delta\) to its volatility parents.</li>
+          <strong>value PE</strong> \(\delta\) to its value parents and a
+          <strong>volatility PE</strong> \(\Delta\) to its volatility parents.</li>
       </ol>
 
-      <figure class="figure">
+      <figure>
         <div class="scroll">
         <svg viewBox="0 0 640 330" width="640" role="img" aria-labelledby="fig1-t">
           <title id="fig1-t">Message passing in a three-level binary HGF</title>
           <defs>
             <marker id="ah-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
-            <marker id="ah-pe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--pe)"/></marker>
+            <marker id="ah-pe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--text)"/></marker>
           </defs>
-          <!-- coupling edges -->
           <line x1="200" y1="66" x2="200" y2="122" stroke="var(--vol)" stroke-width="2.5" stroke-dasharray="6 4"/>
           <line x1="200" y1="166" x2="200" y2="222" stroke="var(--value)" stroke-width="2.5"/>
           <line x1="200" y1="266" x2="200" y2="290" stroke="var(--value)" stroke-width="2.5"/>
-          <!-- nodes -->
           <g>
-            <circle cx="200" cy="44" r="22" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-            <text x="200" y="49" text-anchor="middle" font-size="15" fill="var(--ink)">x₃</text>
-            <circle cx="200" cy="144" r="22" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-            <text x="200" y="149" text-anchor="middle" font-size="15" fill="var(--ink)">x₂</text>
-            <rect x="178" y="222" width="44" height="44" rx="6" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-            <text x="200" y="249" text-anchor="middle" font-size="15" fill="var(--ink)">x₁</text>
-            <rect x="182" y="290" width="36" height="30" rx="4" fill="var(--ink)"/>
+            <circle cx="200" cy="44" r="22" fill="var(--bg)" stroke="var(--text)" stroke-width="1.5"/>
+            <text x="200" y="49" text-anchor="middle" font-size="15" fill="var(--text)">x₃</text>
+            <circle cx="200" cy="144" r="22" fill="var(--bg)" stroke="var(--text)" stroke-width="1.5"/>
+            <text x="200" y="149" text-anchor="middle" font-size="15" fill="var(--text)">x₂</text>
+            <rect x="178" y="222" width="44" height="44" rx="6" fill="var(--bg)" stroke="var(--text)" stroke-width="1.5"/>
+            <text x="200" y="249" text-anchor="middle" font-size="15" fill="var(--text)">x₁</text>
+            <rect x="182" y="290" width="36" height="30" rx="4" fill="var(--text)"/>
             <text x="200" y="310" text-anchor="middle" font-size="13" fill="var(--bg)">u</text>
           </g>
           <text x="214" y="100" font-size="11" fill="var(--vol)">κ</text>
           <text x="214" y="200" font-size="11" fill="var(--value)">α</text>
-          <!-- predictions (left) -->
           <path d="M150,52 C120,80 120,110 150,136" fill="none" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ah-ink)"/>
           <path d="M150,152 C120,180 120,212 168,236" fill="none" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#ah-ink)"/>
           <text x="26" y="98" font-size="11" fill="var(--muted)">Ω₂ = e^(κμ₃+ω₂)</text>
-          <text x="40" y="198" font-size="11" fill="var(--muted)">μ̂₁ = s(αμ̂₂)</text>
+          <text y="198" font-size="11" fill="var(--muted)" text-anchor="middle"><tspan x="43 43 48.4 58">μˆ₁=</tspan><tspan x="73">s(α</tspan><tspan x="84 84 91.2">μˆ₂)</tspan></text>
           <text x="40" y="24" font-size="11" fill="var(--muted)" font-weight="500">1 · predict ↓</text>
-          <!-- PEs (right) -->
-          <path d="M250,236 C285,212 285,180 250,154" fill="none" stroke="var(--pe)" stroke-width="1.5" marker-end="url(#ah-pe)"/>
-          <path d="M250,136 C285,112 285,80 250,54" fill="none" stroke="var(--pe)" stroke-width="1.5" marker-end="url(#ah-pe)"/>
-          <text x="292" y="198" font-size="11" fill="var(--pe)">δ₁ = u − μ̂₁</text>
-          <text x="292" y="98" font-size="11" fill="var(--pe)">Δ₂, γ₂</text>
-          <text x="292" y="24" font-size="11" fill="var(--pe)" font-weight="500">2 · update ↑ &amp; send PEs</text>
-          <!-- legend -->
+          <path d="M250,236 C285,212 285,180 250,154" fill="none" stroke="var(--text)" stroke-width="1.5" marker-end="url(#ah-pe)"/>
+          <path d="M250,136 C285,112 285,80 250,54" fill="none" stroke="var(--text)" stroke-width="1.5" marker-end="url(#ah-pe)"/>
+          <text y="198" font-size="11" fill="var(--text)" text-anchor="middle"><tspan x="297.2">δ₁</tspan><tspan x="309.8 320.4 331 341.8 341.8 347.1">=u−μˆ₁</tspan></text>
+          <text x="292" y="98" font-size="11" fill="var(--text)">Δ₂, γ₂</text>
+          <text x="292" y="24" font-size="11" fill="var(--text)" font-weight="500">2 · update ↑ &amp; send PEs</text>
           <g transform="translate(440,110)">
             <line x1="0" y1="0" x2="34" y2="0" stroke="var(--value)" stroke-width="2.5"/>
-            <text x="44" y="4" font-size="11" fill="var(--ink)">value coupling</text>
+            <text x="44" y="4" font-size="11" fill="var(--text)">value coupling</text>
             <line x1="0" y1="26" x2="34" y2="26" stroke="var(--vol)" stroke-width="2.5" stroke-dasharray="6 4"/>
-            <text x="44" y="30" font-size="11" fill="var(--ink)">volatility coupling</text>
-            <circle cx="17" cy="56" r="9" fill="var(--surface)" stroke="var(--ink)"/>
-            <text x="44" y="60" font-size="11" fill="var(--ink)">Gaussian state</text>
-            <rect x="8" y="76" width="18" height="18" rx="3" fill="var(--surface)" stroke="var(--ink)"/>
-            <text x="44" y="89" font-size="11" fill="var(--ink)">binary state</text>
-            <rect x="9" y="104" width="16" height="13" rx="2" fill="var(--ink)"/>
-            <text x="44" y="115" font-size="11" fill="var(--ink)">input</text>
+            <text x="44" y="30" font-size="11" fill="var(--text)">volatility coupling</text>
+            <circle cx="17" cy="56" r="9" fill="var(--bg)" stroke="var(--text)"/>
+            <text x="44" y="60" font-size="11" fill="var(--text)">Gaussian state</text>
+            <rect x="8" y="76" width="18" height="18" rx="3" fill="var(--bg)" stroke="var(--text)"/>
+            <text x="44" y="89" font-size="11" fill="var(--text)">binary state</text>
+            <rect x="9" y="104" width="16" height="13" rx="2" fill="var(--text)"/>
+            <text x="44" y="115" font-size="11" fill="var(--text)">input</text>
           </g>
         </svg>
         </div>
-        <figcaption>
+        <figcaption class="hint">
           The three-level binary HGF (<code>binary_hgf(3)</code>). Predictions flow down using
           last trial's posteriors. After the outcome \(u\) arrives, prediction errors flow up and
           each node updates in turn.
@@ -663,18 +530,14 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
       </p>
     </section>
 
-    <!-- ================================================================ SCHEDULING -->
     <section id="scheduling">
-      <div class="sec-head">
-        <span class="eyebrow">Concepts</span>
-        <h2>Update order</h2>
-      </div>
+      <h2>Update order</h2>
       <p>
         The network finds both orders by topological sort when you add couplings, so you never
         set them by hand. It rejects a coupling that would create a cycle and rolls that coupling
         back.
       </p>
-      <ul class="prose">
+      <ul>
         <li><strong>Prediction order</strong>: every parent before its children. Input and binary
           nodes use their parents' <em>current</em> predictions (eqs. 64, 80).</li>
         <li><strong>Update order</strong>: a node updates once all its children can send their
@@ -683,49 +546,46 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
           noise parent waits for the input's value parents. Each node declares these dependencies
           in <code>volatility_message_dependencies()</code>.</li>
       </ul>
-      <figure class="figure">
+      <figure>
         <div class="scroll">
         <svg viewBox="0 0 640 300" width="640" role="img" aria-labelledby="fig2-t">
           <title id="fig2-t">Custom network with a shared volatility parent, a drift parent and a noise parent</title>
-          <!-- edges -->
           <line x1="300" y1="60" x2="160" y2="140" stroke="var(--vol)" stroke-width="2.5" stroke-dasharray="6 4"/>
           <line x1="300" y1="60" x2="440" y2="140" stroke="var(--vol)" stroke-width="2.5" stroke-dasharray="6 4"/>
           <line x1="560" y1="60" x2="440" y2="140" stroke="var(--value)" stroke-width="2.5"/>
           <line x1="60" y1="150" x2="148" y2="236" stroke="var(--vol)" stroke-width="2.5" stroke-dasharray="6 4"/>
           <line x1="160" y1="162" x2="160" y2="236" stroke="var(--value)" stroke-width="2.5"/>
           <line x1="440" y1="162" x2="440" y2="236" stroke="var(--value)" stroke-width="2.5"/>
-          <text x="512" y="94" font-size="11" fill="var(--value)">tanh</text>
-          <!-- nodes -->
+          <text x="510" y="116" font-size="11" fill="var(--value)">tanh</text>
           <g font-size="13" text-anchor="middle">
-            <circle cx="300" cy="44" r="24" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-            <text x="300" y="48" fill="var(--ink)" font-size="11">vol</text>
-            <circle cx="560" cy="44" r="24" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-            <text x="560" y="48" fill="var(--ink)" font-size="11">drift</text>
-            <circle cx="60" cy="132" r="24" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-            <text x="60" y="136" fill="var(--ink)" font-size="11">noise</text>
-            <circle cx="160" cy="144" r="22" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-            <text x="160" y="148" fill="var(--ink)">xA</text>
-            <circle cx="440" cy="144" r="22" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5"/>
-            <text x="440" y="148" fill="var(--ink)">xB</text>
-            <rect x="142" y="236" width="36" height="30" rx="4" fill="var(--ink)"/>
+            <circle cx="300" cy="44" r="24" fill="var(--bg)" stroke="var(--text)" stroke-width="1.5"/>
+            <text x="300" y="48" fill="var(--text)" font-size="11">vol</text>
+            <circle cx="560" cy="44" r="24" fill="var(--bg)" stroke="var(--text)" stroke-width="1.5"/>
+            <text x="560" y="48" fill="var(--text)" font-size="11">drift</text>
+            <circle cx="60" cy="132" r="24" fill="var(--bg)" stroke="var(--text)" stroke-width="1.5"/>
+            <text x="60" y="136" fill="var(--text)" font-size="11">noise</text>
+            <circle cx="160" cy="144" r="22" fill="var(--bg)" stroke="var(--text)" stroke-width="1.5"/>
+            <text x="160" y="148" fill="var(--text)">xA</text>
+            <circle cx="440" cy="144" r="22" fill="var(--bg)" stroke="var(--text)" stroke-width="1.5"/>
+            <text x="440" y="148" fill="var(--text)">xB</text>
+            <rect x="142" y="236" width="36" height="30" rx="4" fill="var(--text)"/>
             <text x="160" y="256" fill="var(--bg)">uA</text>
-            <rect x="422" y="236" width="36" height="30" rx="4" fill="var(--ink)"/>
+            <rect x="422" y="236" width="36" height="30" rx="4" fill="var(--text)"/>
             <text x="440" y="256" fill="var(--bg)">uB</text>
           </g>
-          <!-- update-order badges -->
-          <g font-size="10" text-anchor="middle" fill="var(--pe)">
-            <circle cx="190" cy="236" r="9" fill="var(--surface)" stroke="var(--pe)"/><text x="190" y="240">1</text>
-            <circle cx="470" cy="236" r="9" fill="var(--surface)" stroke="var(--pe)"/><text x="470" y="240">2</text>
-            <circle cx="190" cy="126" r="9" fill="var(--surface)" stroke="var(--pe)"/><text x="190" y="130">3</text>
-            <circle cx="470" cy="126" r="9" fill="var(--surface)" stroke="var(--pe)"/><text x="470" y="130">4</text>
-            <circle cx="332" cy="28" r="9" fill="var(--surface)" stroke="var(--pe)"/><text x="332" y="32">5</text>
-            <circle cx="592" cy="28" r="9" fill="var(--surface)" stroke="var(--pe)"/><text x="592" y="32">6</text>
-            <circle cx="92" cy="114" r="9" fill="var(--surface)" stroke="var(--pe)"/><text x="92" y="118">7</text>
+          <g font-size="10" text-anchor="middle" fill="var(--text)">
+            <circle cx="190" cy="236" r="9" fill="var(--bg)" stroke="var(--text)"/><text x="190" y="240">1</text>
+            <circle cx="470" cy="236" r="9" fill="var(--bg)" stroke="var(--text)"/><text x="470" y="240">2</text>
+            <circle cx="190" cy="126" r="9" fill="var(--bg)" stroke="var(--text)"/><text x="190" y="130">3</text>
+            <circle cx="470" cy="126" r="9" fill="var(--bg)" stroke="var(--text)"/><text x="470" y="130">4</text>
+            <circle cx="332" cy="28" r="9" fill="var(--bg)" stroke="var(--text)"/><text x="332" y="32">5</text>
+            <circle cx="592" cy="28" r="9" fill="var(--bg)" stroke="var(--text)"/><text x="592" y="32">6</text>
+            <circle cx="92" cy="114" r="9" fill="var(--bg)" stroke="var(--text)"/><text x="92" y="118">7</text>
           </g>
-          <text x="20" y="292" font-size="11" fill="var(--muted)">green badges = update order from Network.update_order</text>
+          <text x="20" y="292" font-size="11" fill="var(--muted)">numbered badges = update order from Network.update_order</text>
         </svg>
         </div>
-        <figcaption>
+        <figcaption class="hint">
           The custom network from <code>demo.py</code>. The noise parent of <code>uA</code> updates
           only after <code>xA</code>, because its prediction error needs <code>xA</code>'s posterior.
           <code>print(net.summary())</code> prints both orders.
@@ -733,23 +593,19 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
       </figure>
     </section>
 
-    <!-- ================================================================ EQUATIONS -->
     <section id="equations">
-      <div class="sec-head">
-        <span class="eyebrow">Concepts</span>
-        <h2>Equation reference</h2>
-      </div>
+      <h2>Equation reference</h2>
       <p>
         These are the exact computations in <code>nodes.py</code>. Superscript \((k)\) marks the
         trial, and \(k{-}1\) the previous posterior. Where the package generalizes the paper (time
-        scaling, nonlinear g on inputs and binary nodes), the card says so.
+        scaling, nonlinear g on inputs and binary nodes), a line under the equation says so.
       </p>
 
       <div class="sub-block">
         <h3>Continuous state node</h3>
         <div class="eq-grid">
           <div class="eq-card">
-            <header><span class="tag-p">predict</span><span class="eq-ref">eqs. 34–37, 43, 49</span></header>
+            <div><b>predict</b> <span class="hint">eqs. 34–37, 43, 49</span></div>
             <div class="eq">\[ \begin{aligned}
               P_a &= t\big(\rho_a + \textstyle\sum_i \alpha_i\, g_i(\mu_{b_i}^{(k-1)})\big) \\
               \Omega_a &= t \exp\big(\omega_a + \textstyle\sum_j \kappa_j\, \mu_{\check a_j}^{(k-1)}\big) \\
@@ -759,23 +615,23 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
             \end{aligned} \]</div>
           </div>
           <div class="eq-card">
-            <header><span class="tag-p">prediction errors</span><span class="eq-ref">eqs. 41–42</span></header>
+            <div><b>prediction errors</b> <span class="hint">eqs. 41–42</span></div>
             <div class="eq">\[ \begin{aligned}
               \delta_a &= \mu_a - \hat\mu_a \\[2pt]
               \Delta_a &= \frac{\hat\pi_a}{\pi_a} + \hat\pi_a\, \delta_a^2 - 1
             \end{aligned} \]</div>
-            <p class="muted" style="font-size:.88rem">Read them from a trajectory as <code>vape</code> and <code>vope</code>.</p>
+            <p class="hint">Read them from a trajectory as <code>vape</code> and <code>vope</code>.</p>
           </div>
           <div class="eq-card">
-            <header><span class="tag-v">value message → parent b</span><span class="eq-ref">eqs. 38–39, 50–51</span></header>
+            <div><b>value message → parent b</b> <span class="hint">eqs. 38–39, 50–51</span></div>
             <div class="eq">\[ \begin{aligned}
               m^{\text{prec}} &= \hat\pi_a\big(a^2 g'^2 - a\, g''\, \delta_a\big) \\
               m^{\text{mean}} &= a\, g'\, \hat\pi_a\, \delta_a
             \end{aligned} \qquad a = t\,\alpha_{b,a} \]</div>
-            <p class="muted" style="font-size:.88rem">\(g', g''\) are taken at \(\mu_b^{(k-1)}\). For linear \(g\) and \(t=1\) this is eqs. 38–39.</p>
+            <p class="hint">\(g', g''\) are taken at \(\mu_b^{(k-1)}\). For linear \(g\) and \(t=1\) this is eqs. 38–39.</p>
           </div>
           <div class="eq-card">
-            <header><span class="tag-o">volatility message → parent ǎ</span><span class="eq-ref">eqs. 44–45</span></header>
+            <div><b>volatility message → parent ǎ</b> <span class="hint">eqs. 44–45</span></div>
             <div class="eq">\[ \begin{aligned}
               m^{\text{prec}} &= \tfrac12(\kappa\gamma_a)^2 + (\kappa\gamma_a)^2\Delta_a - \tfrac12\kappa^2\gamma_a\Delta_a \\
               m^{\text{mean}} &= \tfrac12\, \kappa\, \gamma_a\, \Delta_a
@@ -788,7 +644,7 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
         <h3>Continuous input node</h3>
         <div class="eq-grid">
           <div class="eq-card">
-            <header><span class="tag-p">predict &amp; surprise</span><span class="eq-ref">eqs. 64–68, 71</span></header>
+            <div><b>predict &amp; surprise</b> <span class="hint">eqs. 64–68, 71</span></div>
             <div class="eq">\[ \begin{aligned}
               \hat\mu_u &= \textstyle\sum_i \alpha_i\, g_i(\hat\mu_{p_i}) \\
               \hat\pi_u &= \exp\big(-\varepsilon_u - \textstyle\sum_j \kappa_j\, \mu_{q_j}^{(k-1)}\big) \\
@@ -797,20 +653,20 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
             \end{aligned} \]</div>
           </div>
           <div class="eq-card">
-            <header><span class="tag-v">value message → parent p</span><span class="eq-ref">eqs. 69–70</span></header>
+            <div><b>value message → parent p</b> <span class="hint">eqs. 69–70</span></div>
             <div class="eq">\[ \begin{aligned}
               m^{\text{prec}} &= \hat\pi_u\big(\alpha^2 g'^2 - \alpha\, g''\,\delta_u\big) \\
               m^{\text{mean}} &= \alpha\, g'\,\hat\pi_u\,\delta_u
             \end{aligned} \]</div>
-            <p class="muted" style="font-size:.88rem">\(g', g''\) are taken at \(\hat\mu_p\). Linear and \(\alpha = 1\) gives the Kalman update.</p>
+            <p class="hint">\(g', g''\) are taken at \(\hat\mu_p\). Linear and \(\alpha = 1\) gives the Kalman update.</p>
           </div>
           <div class="eq-card">
-            <header><span class="tag-o">noise message → noise parent q</span><span class="eq-ref">eqs. 72–78</span></header>
+            <div><b>noise message → noise parent q</b> <span class="hint">eqs. 72–78</span></div>
             <div class="eq">\[ \begin{aligned}
               \epsilon_u &= \hat\pi_u\Big(\textstyle\sum_i \frac{(\alpha_i g_i'(\mu_{p_i}))^2}{\pi_{p_i}} + \big(u - \textstyle\sum_i \alpha_i g_i(\mu_{p_i})\big)^2\Big) - 1 \\
               m^{\text{prec}} &= \tfrac12\kappa^2(1 + \epsilon_u), \quad m^{\text{mean}} = \tfrac12\kappa\,\epsilon_u
             \end{aligned} \]</div>
-            <p class="muted" style="font-size:.88rem">This is the volatility message with \(\gamma_u = 1\). For one linear parent it reduces to eq. 72.</p>
+            <p class="hint">This is the volatility message with \(\gamma_u = 1\). For one linear parent it reduces to eq. 72.</p>
           </div>
         </div>
       </div>
@@ -819,7 +675,7 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
         <h3>Binary state and input nodes</h3>
         <div class="eq-grid">
           <div class="eq-card">
-            <header><span class="tag-p">predict, update &amp; surprise</span><span class="eq-ref">eqs. 79–84</span></header>
+            <div><b>predict, update &amp; surprise</b> <span class="hint">eqs. 79–84</span></div>
             <div class="eq">\[ \begin{aligned}
               \hat\mu_x &= s\big(\textstyle\sum_i \alpha_i\, g_i(\hat\mu_{p_i})\big), \quad \hat\pi_x = \frac{1}{\hat\mu_x(1-\hat\mu_x)} \\
               \mu_x &= u, \quad \delta_x = u - \hat\mu_x \\
@@ -827,23 +683,19 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
             \end{aligned} \]</div>
           </div>
           <div class="eq-card">
-            <header><span class="tag-v">value message → parent p</span><span class="eq-ref">eqs. 85–86</span></header>
+            <div><b>value message → parent p</b> <span class="hint">eqs. 85–86</span></div>
             <div class="eq">\[ \begin{aligned}
               m^{\text{prec}} &= \alpha^2 g'^2\, \hat\mu_x(1-\hat\mu_x) - \alpha\, g''\,\delta_x \\
               m^{\text{mean}} &= \alpha\, g'\,\delta_x
             \end{aligned} \]</div>
-            <p class="muted" style="font-size:.88rem">This is a second-order expansion of the Bernoulli log-likelihood at \(\hat\mu_p\). Linear \(g\) gives eqs. 85–86.</p>
+            <p class="hint">This is a second-order expansion of the Bernoulli log-likelihood at \(\hat\mu_p\). Linear \(g\) gives eqs. 85–86.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================ API: NETWORK -->
     <section id="api-network">
-      <div class="sec-head">
-        <span class="eyebrow">API reference</span>
-        <h2>Network</h2>
-      </div>
+      <h2>Network</h2>
       <div class="sig"><span class="n">Network</span>(on_negative_precision="raise")</div>
       <p>
         Holds nodes and couplings, works out the scheduling, and runs the filter.
@@ -857,14 +709,14 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
       <div class="api">
         <h3>Building</h3>
         <div class="methods">
-          <div class="method"><code>add(node) → node</code><span>Add one node. Names must be unique. Returns the node so you can keep a handle.</span></div>
-          <div class="method"><code>add_nodes(*nodes) → list</code><span>Add several nodes at once.</span></div>
-          <div class="method"><code>value_coupling(parent, child, strength=1.0, coupling=None) → Edge</code><span>The parent predicts the child's value (or drift) through <code>strength · g(parent)</code>. <code>coupling</code> is a <a href="#api-coupling">CouplingFunction</a> (default linear). <code>parent</code> and <code>child</code> are node objects or names. <code>strength</code> may be an array (one α per model).</span></div>
-          <div class="method"><code>volatility_coupling(parent, child, strength=1.0) → Edge</code><span>The parent predicts the child's log-volatility. On a continuous input it predicts the observation noise instead (a <em>noise parent</em>). <code>strength</code> may be an array (one κ per model).</span></div>
-          <div class="method"><code>net["x1"]</code>, <code>"x1" in net</code><span>Look up a node by name.</span></div>
-          <div class="method"><code>nodes</code>, <code>edges</code>, <code>input_nodes</code><span>Dict of nodes by name, list of <code>Edge</code>s, and the input nodes.</span></div>
+          <div class="method"><span><code>add(node) → node</code></span><span>Add one node. Names must be unique. Returns the node so you can keep a handle.</span></div>
+          <div class="method"><span><code>add_nodes(*nodes) → list</code></span><span>Add several nodes at once.</span></div>
+          <div class="method"><span><code>value_coupling(parent, child, strength=1.0, coupling=None) → Edge</code></span><span>The parent predicts the child's value (or drift) through <code>strength · g(parent)</code>. <code>coupling</code> is a <a href="#api-coupling">CouplingFunction</a> (default linear). <code>parent</code> and <code>child</code> are node objects or names. <code>strength</code> may be an array (one α per model).</span></div>
+          <div class="method"><span><code>volatility_coupling(parent, child, strength=1.0) → Edge</code></span><span>The parent predicts the child's log-volatility. On a continuous input it predicts the observation noise instead (a <em>noise parent</em>). <code>strength</code> may be an array (one κ per model).</span></div>
+          <div class="method"><span><code>net["x1"]</code>, <code>"x1" in net</code></span><span>Look up a node by name.</span></div>
+          <div class="method"><span><code>nodes</code>, <code>edges</code>, <code>input_nodes</code></span><span>Dict of nodes by name, list of <code>Edge</code>s, and the input nodes.</span></div>
         </div>
-        <p class="muted" style="font-size:.9rem">
+        <p class="hint">
           The coupling methods check the wiring and raise <code>TypeError</code> for an impossible
           coupling (an input as a parent, a volatility parent on a binary node) and
           <code>ValueError</code> for duplicates, self-loops and cycles.
@@ -874,19 +726,19 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
       <div class="api">
         <h3>Running</h3>
         <div class="methods">
-          <div class="method"><code>fit(inputs, time_steps=None, reset=True) → Trajectories</code><span>Run the whole sequence. <code>inputs</code> is <code>{input_name: array}</code>, or a bare array when there is one input. NaN marks a missing input. <code>time_steps</code> is an array of elapsed times (default all 1). Records every node's tracked fields on every trial. An input of shape <code>(T, n_models)</code> gives each model of a batch its own data.</span></div>
-          <div class="method"><code>step(observations, t=1.0) → float or array</code><span>Run one trial: predict, observe, update. <code>observations</code> is <code>{input_name: value}</code>; inputs you leave out count as missing. Returns that trial's surprise: one number, or one per model of a batch. Use it for online or closed-loop simulations.</span></div>
-          <div class="method"><code>reset()</code><span>Put every node back to its initial belief.</span></div>
-          <div class="method"><code>surprise() → float or array</code><span>Total surprise of the last <code>fit</code>: one number, or one per model of a batch.</span></div>
-          <div class="method"><code>trajectories</code><span>The <code>Trajectories</code> from the last <code>fit</code>.</span></div>
+          <div class="method"><span><code>fit(inputs, time_steps=None, reset=True) → Trajectories</code></span><span>Run the whole sequence. <code>inputs</code> is <code>{input_name: array}</code>, or a bare array when there is one input. NaN marks a missing input. <code>time_steps</code> is an array of elapsed times (default all 1). Records every node's tracked fields on every trial. An input of shape <code>(T, n_models)</code> gives each model of a batch its own data.</span></div>
+          <div class="method"><span><code>step(observations, t=1.0) → float or array</code></span><span>Run one trial: predict, observe, update. <code>observations</code> is <code>{input_name: value}</code>; inputs you leave out count as missing. Returns that trial's surprise: one number, or one per model of a batch. Use it for online or closed-loop simulations.</span></div>
+          <div class="method"><span><code>reset()</code></span><span>Put every node back to its initial belief.</span></div>
+          <div class="method"><span><code>surprise() → float or array</code></span><span>Total surprise of the last <code>fit</code>: one number, or one per model of a batch.</span></div>
+          <div class="method"><span><code>trajectories</code></span><span>The <code>Trajectories</code> from the last <code>fit</code>.</span></div>
         </div>
       </div>
 
       <div class="api">
         <h3>Inspecting</h3>
         <div class="methods">
-          <div class="method"><code>prediction_order</code>, <code>update_order</code><span>Node lists in the order they run (see <a href="#scheduling">Update order</a>).</span></div>
-          <div class="method"><code>summary() → str</code><span>Lists nodes with their parameters, the couplings, and both orders.</span></div>
+          <div class="method"><span><code>prediction_order</code>, <code>update_order</code></span><span>Node lists in the order they run (see <a href="#scheduling">Update order</a>).</span></div>
+          <div class="method"><span><code>summary() → str</code></span><span>Lists nodes with their parameters, the couplings, and both orders.</span></div>
         </div>
         <div class="code"><pre><code class="py">gHGF network: 4 nodes, 3 couplings
   BinaryInputNode('u')
@@ -902,14 +754,10 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
       </div>
     </section>
 
-    <!-- ================================================================ API: NODES -->
     <section id="api-nodes">
-      <div class="sec-head">
-        <span class="eyebrow">API reference</span>
-        <h2>Node types</h2>
-      </div>
+      <h2>Node types</h2>
       <div class="table-wrap">
-        <table class="ref">
+        <table>
           <thead><tr><th>Node</th><th>Value parents</th><th>Volatility parents</th><th>Can be a parent</th></tr></thead>
           <tbody>
             <tr><td><code>ContinuousStateNode</code></td><td>continuous state</td><td>continuous state</td><td>yes, of anything</td></tr>
@@ -923,8 +771,8 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
       <div class="api" id="api-continuous-state">
         <h3>ContinuousStateNode</h3>
         <div class="sig"><span class="n">ContinuousStateNode</span>(name, mu=0.0, pi=1.0, omega=-4.0, rho=0.0, autoconnection=1.0)</div>
-        <p class="prose">A Gaussian hidden state (eq. 8). Use it for every hidden level of a hierarchy, for volatility, drift and noise parents, and as an observable state with <code>autoconnection=0</code>. Each parameter takes a number, or an array with one value per model of a <a href="#batches">batch</a>.</p>
-        <div class="table-wrap"><table class="ref">
+        <p>A Gaussian hidden state (eq. 8). Use it for every hidden level of a hierarchy, for volatility, drift and noise parents, and as an observable state with <code>autoconnection=0</code>. Each parameter takes a number, or an array with one value per model of a <a href="#batches">batch</a>.</p>
+        <div class="table-wrap"><table>
           <thead><tr><th>Tracked field</th><th>Meaning</th></tr></thead>
           <tbody>
             <tr><td><code>mu</code>, <code>pi</code></td><td>Posterior mean and precision after the update.</td></tr>
@@ -934,19 +782,19 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
             <tr><td><code>gamma</code></td><td>Effective precision \(\gamma = \Omega\hat\pi\) (eq. 43). A volatility-weighted learning rate.</td></tr>
           </tbody>
         </table></div>
-        <p class="muted" style="font-size:.9rem">Also readable on the live node: <code>P</code>, <code>Omega</code>, <code>mu_prev</code>, <code>pi_prev</code>, <code>t</code>, <code>observed</code>. In a batch these hold arrays, and <code>observed</code> can be a boolean array.</p>
+        <p class="hint">Also readable on the live node: <code>P</code>, <code>Omega</code>, <code>mu_prev</code>, <code>pi_prev</code>, <code>t</code>, <code>observed</code>. In a batch these hold arrays, and <code>observed</code> can be a boolean array.</p>
       </div>
 
       <div class="api" id="api-continuous-input">
         <h3>ContinuousInputNode</h3>
         <div class="sig"><span class="n">ContinuousInputNode</span>(name, eps=0.0)</div>
-        <p class="prose">
+        <p>
           A real-valued observation. <code>eps</code> is the log-variance of the observation
           noise, so <code>eps=math.log(0.04)</code> means a noise SD of 0.2. Give it a volatility
           parent to <em>learn</em> the noise level as it changes. <code>eps</code> may be an
           array, one value per model.
         </p>
-        <div class="table-wrap"><table class="ref">
+        <div class="table-wrap"><table>
           <thead><tr><th>Tracked field</th><th>Meaning</th></tr></thead>
           <tbody>
             <tr><td><code>value</code></td><td>The observation (NaN if missing).</td></tr>
@@ -961,13 +809,13 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
         <h3>BinaryStateNode and BinaryInputNode</h3>
         <div class="sig"><span class="n">BinaryStateNode</span>(name)
 <span class="n">BinaryInputNode</span>(name)</div>
-        <p class="prose">
+        <p>
           A Bernoulli state and its noiseless observation. The value-coupling strength from the
           continuous parent into the binary state is \(\kappa_\text{bin}\). A binary input accepts
           0, 1, or NaN/None for missing, and raises <code>ValueError</code> for anything else. In a
           batch it also accepts an array of these, one per model.
         </p>
-        <div class="table-wrap"><table class="ref">
+        <div class="table-wrap"><table>
           <thead><tr><th>Node</th><th>Tracked fields</th></tr></thead>
           <tbody>
             <tr><td><code>BinaryStateNode</code></td><td><code>mu</code> (the outcome after observing), <code>mu_hat</code> (predicted probability), <code>pi_hat</code>, <code>vape</code></td></tr>
@@ -977,12 +825,8 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
       </div>
     </section>
 
-    <!-- ================================================================ API: COUPLING -->
     <section id="api-coupling">
-      <div class="sec-head">
-        <span class="eyebrow">API reference</span>
-        <h2>Coupling functions</h2>
-      </div>
+      <h2>Coupling functions</h2>
       <p>
         <code>ghgf.coupling</code> provides factories that return a
         <code>CouplingFunction(name, g, dg, d2g)</code>. The parent's update needs
@@ -990,7 +834,7 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
         energy (paper, Appendix 6.1).
       </p>
       <div class="table-wrap">
-        <table class="ref">
+        <table>
           <thead><tr><th>Factory</th><th>\(g(x)\)</th><th>Use for</th></tr></thead>
           <tbody>
             <tr><td><code>linear()</code></td><td>\(x\)</td><td>The default; the classic HGF.</td></tr>
@@ -1010,7 +854,7 @@ net.value_coupling("drift", "xB", strength=0.5, coupling=coupling.tanh())
 
 # your own: g(x) = x^3, with its first and second derivatives
 cube = CouplingFunction("cube", lambda x: x**3, lambda x: 3 * x**2, lambda x: 6 * x)</code></pre></div>
-      <p class="muted" style="font-size:.9rem">
+      <p class="hint">
         In a batch, \(g\), \(g'\) and \(g''\) receive arrays. Arithmetic like <code>x**3</code>
         works either way. For anything else use <code>ghgf.ops</code> (<code>ops.where</code>,
         <code>ops.exp</code>, <code>ops.tanh</code>, …) or NumPy instead of <code>math</code> and
@@ -1018,12 +862,8 @@ cube = CouplingFunction("cube", lambda x: x**3, lambda x: 3 * x**2, lambda x: 6 
       </p>
     </section>
 
-    <!-- ================================================================ API: BUILDERS -->
     <section id="api-builders">
-      <div class="sec-head">
-        <span class="eyebrow">API reference</span>
-        <h2>Templates</h2>
-      </div>
+      <h2>Templates</h2>
       <p>
         Both templates return an ordinary <code>Network</code>, so you can keep adding to them.
         Arguments that vary by level take one number for every level or a list with one entry per level.
@@ -1034,7 +874,7 @@ cube = CouplingFunction("cube", lambda x: x**3, lambda x: 3 * x**2, lambda x: 6 
       <div class="api">
         <div class="sig"><span class="n">continuous_hgf</span>(n_levels=2, mu=0.0, pi=1.0, omega=-4.0, rho=0.0, kappa=1.0,
                eps_u=0.0, input_name="u", **network_kwargs)</div>
-        <p class="prose">
+        <p>
           Builds <code>u ← x1</code> (value), <code>x1 ← x2 ← … ← xn</code> (volatility).
           <code>mu</code>, <code>pi</code>, <code>omega</code> and <code>rho</code> take
           <code>n_levels</code> values, <code>kappa</code> takes <code>n_levels − 1</code>.
@@ -1044,7 +884,7 @@ cube = CouplingFunction("cube", lambda x: x**3, lambda x: 3 * x**2, lambda x: 6 
       <div class="api">
         <div class="sig"><span class="n">binary_hgf</span>(n_levels=3, mu=0.0, pi=1.0, omega=-4.0, rho=0.0, kappa=1.0,
            alpha=1.0, input_name="u", **network_kwargs)</div>
-        <p class="prose">
+        <p>
           Builds <code>u ← x1</code> (binary) <code>← x2</code> (value, strength <code>alpha</code>)
           <code>← x3 ← … ← xn</code> (volatility). Per-level arguments cover the continuous levels
           <code>x2…xn</code> (<code>n_levels − 1</code> values); <code>kappa</code> takes
@@ -1058,24 +898,20 @@ net.add(ContinuousStateNode("noise", omega=-4.0))
 net.volatility_coupling("noise", "u")       # learn the observation noise as well</code></pre></div>
     </section>
 
-    <!-- ================================================================ API: RESULTS -->
     <section id="api-results">
-      <div class="sec-head">
-        <span class="eyebrow">API reference</span>
-        <h2>Trajectories and errors</h2>
-      </div>
+      <h2>Trajectories and errors</h2>
       <div class="api">
         <div class="sig"><span class="n">Trajectories</span>(dict)   # {node_name: {field: np.ndarray}}</div>
         <div class="methods">
-          <div class="method"><code>traj["x2"]["mu"]</code><span>One array per tracked field, with one entry per trial: shape <code>(T,)</code>, or <code>(T, *batch_shape)</code> for a batch.</span></div>
-          <div class="method"><code>traj.surprise</code><span>Array of per-trial surprise, summed over all inputs.</span></div>
-          <div class="method"><code>traj.total_surprise() → float or array</code><span>Sum of <code>surprise</code> over trials, or <code>inf</code> if it is not finite. One value per model in a batch.</span></div>
-          <div class="method"><code>traj.batch_shape</code><span><code>()</code> for a single model, otherwise the shape of the batch, e.g. <code>(200,)</code>.</span></div>
+          <div class="method"><span><code>traj["x2"]["mu"]</code></span><span>One array per tracked field, with one entry per trial: shape <code>(T,)</code>, or <code>(T, *batch_shape)</code> for a batch.</span></div>
+          <div class="method"><span><code>traj.surprise</code></span><span>Array of per-trial surprise, summed over all inputs.</span></div>
+          <div class="method"><span><code>traj.total_surprise() → float or array</code></span><span>Sum of <code>surprise</code> over trials, or <code>inf</code> if it is not finite. One value per model in a batch.</span></div>
+          <div class="method"><span><code>traj.batch_shape</code></span><span><code>()</code> for a single model, otherwise the shape of the batch, e.g. <code>(200,)</code>.</span></div>
         </div>
       </div>
       <div class="api">
         <div class="sig"><span class="n">NegativePrecisionError</span>(FloatingPointError)</div>
-        <p class="prose">
+        <p>
           Raised when a posterior precision is ≤ 0 or not finite. That usually means the parameters
           (ω, κ, coupling) are far outside a range that suits the data. It has <code>.node</code>,
           <code>.value</code> and <code>.mask</code> attributes; in a batch, <code>.mask</code> marks
@@ -1085,7 +921,7 @@ net.volatility_coupling("noise", "u")       # learn the observation noise as wel
       </div>
       <div class="api">
         <div class="sig"><span class="n">VolatilityOverflowError</span>(OverflowError)</div>
-        <p class="prose">
+        <p>
           Raised in a batch when <code>exp()</code> of a log-volatility overflows in some models, with
           <code>.node</code> and <code>.mask</code>. A single model raises Python's own
           <code>OverflowError</code>. Catch <code>OverflowError</code> to handle both.
@@ -1094,7 +930,7 @@ net.volatility_coupling("noise", "u")       # learn the observation noise as wel
       <div class="api">
         <div class="sig"><span class="n">Edge</span>(parent, child, kind, strength=1.0, coupling=linear())
 <span class="n">Message</span>(precision, mean)</div>
-        <p class="prose">
+        <p>
           The data types behind couplings and prediction errors. You see an <code>Edge</code> when
           writing a new node type: <code>edge.kind</code> is <code>"value"</code> or
           <code>"volatility"</code>, and <code>edge.strength</code> is α or κ.
@@ -1102,12 +938,8 @@ net.volatility_coupling("noise", "u")       # learn the observation noise as wel
       </div>
     </section>
 
-    <!-- ================================================================ BATCHES -->
     <section id="batches">
-      <div class="sec-head">
-        <span class="eyebrow">Guide · new in 0.2</span>
-        <h2>Running many models at once</h2>
-      </div>
+      <h2>Running many models at once</h2>
       <p>
         Fitting parameters, comparing subjects and checking parameter recovery all mean running the
         same network many times. Instead of a loop, give a parameter as an array with one value per
@@ -1127,7 +959,7 @@ best = omega2[np.argmin(net.surprise())]</code></pre></div>
 
       <h3>What can be an array</h3>
       <div class="table-wrap">
-        <table class="ref">
+        <table>
           <thead><tr><th>Where</th><th>Example</th></tr></thead>
           <tbody>
             <tr><td>Node parameters: <code>mu</code>, <code>pi</code>, <code>omega</code>, <code>rho</code>, <code>autoconnection</code>, <code>eps</code></td><td><code>ContinuousStateNode("x", omega=np.linspace(-6, -2, 50))</code></td></tr>
@@ -1179,7 +1011,7 @@ net.surprise().shape                        # (100, n_subjects)</code></pre></di
         numbers, as fast as before.
       </p>
       <div class="note">
-        <b class="t">Custom nodes and coupling functions</b>
+        <b>Custom nodes and coupling functions</b>
         <span>
           The built-in nodes and coupling functions all handle batches. Your own need the
           <code>ghgf.ops</code> helpers instead of <code>math</code>; see
@@ -1188,18 +1020,14 @@ net.surprise().shape                        # (100, n_subjects)</code></pre></di
       </div>
     </section>
 
-    <!-- ================================================================ EXTENDING -->
     <section id="extending">
-      <div class="sec-head">
-        <span class="eyebrow">Guide</span>
-        <h2>Extending ghgf with a new node type</h2>
-      </div>
+      <h2>Extending ghgf with a new node type</h2>
       <p>
         Subclass <code>Node</code> and implement the parts below. The network handles
         scheduling, recording and missing data for you.
       </p>
       <div class="table-wrap">
-        <table class="ref">
+        <table>
           <thead><tr><th>Member</th><th>Contract</th></tr></thead>
           <tbody>
             <tr><td><code>predict(t)</code></td><td>Set <code>mu_hat</code>, <code>pi_hat</code> and reset <code>observed = False</code>. Parents have already predicted: their <code>mu_prev</code> holds last trial's posterior and their <code>mu_hat</code> this trial's prediction.</td></tr>
@@ -1219,7 +1047,7 @@ net.surprise().shape                        # (100, n_subjects)</code></pre></di
         In a <a href="#batches">batch</a> the same methods receive arrays instead of numbers, and
         <code>observed</code> can be a boolean array. A node works both ways if it:
       </p>
-      <ol class="prose">
+      <ol>
         <li>computes with <code>ghgf.ops</code> (<code>ops.exp</code>, <code>ops.log</code>,
           <code>ops.where</code>, …) or NumPy instead of <code>math</code>. The <code>ops</code>
           functions use fast <code>math</code> for plain numbers;</li>
@@ -1236,12 +1064,8 @@ net.surprise().shape                        # (100, n_subjects)</code></pre></di
       </p>
     </section>
 
-    <!-- ================================================================ FITTING -->
     <section id="fitting">
-      <div class="sec-head">
-        <span class="eyebrow">Guide</span>
-        <h2>Fitting parameters</h2>
-      </div>
+      <h2>Fitting parameters</h2>
       <p>
         The total surprise is the negative log-likelihood of the inputs under the model. To fit ω
         or κ, minimise it. Build the network with <code>on_negative_precision="nan"</code> so a bad
@@ -1272,7 +1096,7 @@ S = net.surprise()                                # (41, 81): one total per grid
 i3, i2 = np.unravel_index(np.argmin(S), S.shape)
 res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Nelder-Mead")</code></pre></div>
       <div class="note">
-        <b class="t">Perceptual and response models</b>
+        <b>Perceptual and response models</b>
         <span>
           Surprise here is about the <em>inputs</em>, so it fits a perceptual model to the
           sequence an agent saw. To fit behaviour, add a response model on top of the trajectories
@@ -1282,14 +1106,10 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
       </div>
     </section>
 
-    <!-- ================================================================ NOTES -->
     <section id="notes">
-      <div class="sec-head">
-        <span class="eyebrow">Guide</span>
-        <h2>Notes and limitations</h2>
-      </div>
+      <h2>Notes and limitations</h2>
       <h3>Where the package goes beyond the paper's text</h3>
-      <ul class="prose">
+      <ul>
         <li><strong>Time step in value coupling.</strong> The value message uses \(a = t\,\alpha\), the
           derivative of eq. 36 with respect to the parent. It equals the paper's eqs. 38–39 and
           50–51 when \(t = 1\).</li>
@@ -1303,7 +1123,7 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
           parents' posterior variances, pushed through \(g\). With one linear parent it is eq. 72.</li>
       </ul>
       <h3>Limitations</h3>
-      <ul class="prose">
+      <ul>
         <li>No categorical or general exponential-family nodes yet. The paper describes them but
           gives no update equations in the sections this package follows.</li>
         <li>A ReLU-coupled parent that falls below 0 gets no prediction error and stays there. Use
@@ -1335,12 +1155,8 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
       </p>
     </section>
 
-    <!-- ================================================================ TUTORIALS -->
     <section id="tutorials">
-      <div class="sec-head">
-        <span class="eyebrow">Learn</span>
-        <h2>Tutorials</h2>
-      </div>
+      <h2>Tutorials</h2>
       <p>
         Five Google Colab notebooks are in <code>tutorials/</code>. Open one in Colab with
         <em>File → Upload notebook</em>. The first cell installs <code>ghgf</code> into the Colab
@@ -1349,7 +1165,7 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
         source and runs every notebook.
       </p>
       <div class="table-wrap">
-        <table class="ref">
+        <table>
           <thead><tr><th>Notebook</th><th>Covers</th></tr></thead>
           <tbody>
             <tr><td><code>01_getting_started</code></td><td>The binary HGF on a reversal-learning task, reading <code>Trajectories</code>, trial-by-trial <code>step()</code>, and how ω₂ changes the learning rate and the surprise.</td></tr>
@@ -1362,14 +1178,13 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
       </div>
     </section>
 
-    <footer>
+    <footer class="hint">
       <span>ghgf · a modular gHGF in pure Python · MIT license · <a href="https://github.com/AndrewSolberg/ghgf" target="_blank" rel="noopener">source on GitHub</a>. Method: Weber, Waade, Legrand, Mølgaard &amp; Mathys (2026), arXiv:2305.10937. The reference implementation by the authors is <a href="https://github.com/ComputationalPsychiatry/pyhgf" target="_blank" rel="noopener">pyhgf</a>.</span>
     </footer>
   </main>
 </div>
 
 <script>
-/*ENGINE-START*/
 const GHGF = (() => {
   const LOG_2PI = Math.log(2 * Math.PI);
   const sum = (arr, f) => arr.reduce((s, x) => s + f(x), 0);
@@ -1587,19 +1402,15 @@ const GHGF = (() => {
   return { Network, ContinuousState, ContinuousInput, BinaryState, BinaryInput, binaryHGF, continuousHGF, sigmoid, linear };
 })();
 if (typeof module !== "undefined") module.exports = GHGF;
-/*ENGINE-END*/
 </script>
 
 <script>
 (() => {
-  // ---------- seeded random numbers ----------
   function mulberry32(a) {
     return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
   function gauss(rand) { let u = 0; while (u === 0) u = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand()); }
-
-  // ---------- simulated environments ----------
   function simBinary(kind, seed) {
     const r = mulberry32(seed), p = [];
     if (kind === "rev") { [[0.8, 50], [0.2, 40], [0.8, 30], [0.2, 30], [0.8, 25], [0.2, 25], [0.8, 50]].forEach(([q, n]) => { for (let i = 0; i < n; i++) p.push(q); }); }
@@ -1618,16 +1429,12 @@ if (typeof module !== "undefined") module.exports = GHGF;
     const uObs = u.map((val, i) => (i > 0 && r2() < missing ? NaN : val));
     return { sd, x, u: uObs };
   }
-
-  // ---------- state ----------
   const DEFAULTS = { "b-om2": -3, "b-om3": -6, "b-ka": 1, "c-om1": -4, "c-om2": -5, "c-ka": 1, "c-eps": -3.2, "c-miss": 0 };
   const $ = id => document.getElementById(id);
   let model = "binary", seed = 7;
-  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-  // ---------- chart drawing ----------
+  const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
   function setupCanvas(c) {
-    const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = +c.getAttribute("height");
+    const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = +(c.dataset.h = c.dataset.h || c.getAttribute("height"));
     c.style.height = h + "px"; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return { ctx, w, h };
   }
@@ -1650,7 +1457,7 @@ if (typeof module !== "undefined") module.exports = GHGF;
     }
     const ys = v => padT + H - ((v - lo) / (hi - lo)) * H;
     ctx.clearRect(0, 0, w, h);
-    ctx.font = "11px " + css("--font-mono"); ctx.fillStyle = css("--muted"); ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+    ctx.font = "12px system-ui"; ctx.fillStyle = css("--muted"); ctx.strokeStyle = css("--fill"); ctx.lineWidth = 1;
     niceTicks(lo, hi, 4).forEach(v => {
       const y = Math.round(ys(v)) + 0.5; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + W, y); ctx.stroke();
       ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.fillText(+v.toFixed(2), padL - 6, y);
@@ -1678,19 +1485,17 @@ if (typeof module !== "undefined") module.exports = GHGF;
       const X = xs(hoverK); ctx.strokeStyle = css("--muted"); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(X, padT); ctx.lineTo(X, padT + H); ctx.stroke(); ctx.setLineDash([]);
       const parts = [`trial ${hoverK}`, ...spec.series.filter(s => s.label).map(s => `${s.label} ${Number.isFinite(s.y[hoverK]) ? s.y[hoverK].toFixed(3) : "–"}`)];
-      const text = parts.join("   "); ctx.font = "11px " + css("--font-mono");
+      const text = parts.join("   "); ctx.font = "12px system-ui";
       const tw = ctx.measureText(text).width + 12, bx = Math.min(Math.max(X - tw / 2, padL), padL + W - tw);
-      ctx.fillStyle = css("--surface"); ctx.strokeStyle = css("--line"); ctx.fillRect(bx, padT, tw, 18); ctx.strokeRect(bx + 0.5, padT + 0.5, tw - 1, 17);
-      ctx.fillStyle = css("--ink"); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, bx + 6, padT + 9);
+      ctx.fillStyle = css("--hover"); ctx.fillRect(bx, padT, tw, 18);
+      ctx.fillStyle = css("--text"); ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(text, bx + 6, padT + 9);
     }
     c._geom = { padL, W, n };
   }
   function legend(el, items) {
     el.innerHTML = items.map(([label, color, dot, dash]) =>
-      `<span><i class="${dot ? "dot" : ""}" style="background:${dash ? "transparent" : `var(${color})`};${dash ? `border-top:2px dashed var(${color});height:0` : ""}"></i>${label}</span>`).join("");
+      `<span><i class="${dot ? "dot" : dash ? "dash" : ""}" style="color:var(${color})"></i>${label}</span>`).join("");
   }
-
-  // ---------- run & render ----------
   let last = null, hover = null;
   function val(id) { return +$(id).value; }
   function syncOutputs() {
@@ -1763,7 +1568,7 @@ net.surprise()                          # ${fmt(tot)} nats on these data`;
       const mu = tr.nodes.x1.mu, sd = tr.nodes.x1.pi.map(p => 1 / Math.sqrt(p));
       $("ch1-title").textContent = "Hidden state x₁";
       legend($("ch1-legend"), [["input u", "--muted", true], ["true x", "--muted", false, true], ["μ₁ ± σ₁", "--value"]]);
-      drawChart(c1, { n, points: { y: d.u, color: "--muted" }, band: { lo: mu.map((m, k) => m - sd[k]), hi: mu.map((m, k) => m + sd[k]), color: "--value-soft" },
+      drawChart(c1, { n, points: { y: d.u, color: "--muted" }, band: { lo: mu.map((m, k) => m - sd[k]), hi: mu.map((m, k) => m + sd[k]), color: "--band" },
         series: [{ y: d.x, color: "--muted", width: 1, dash: [4, 3], label: "x" }, { y: mu, color: "--value", width: 1.6, label: "μ₁" }] }, hover);
       const logv = d.sd.map(s => 2 * Math.log(s)), meanLog = logv.reduce((a, b) => a + b, 0) / logv.length;
       $("ch2-title").textContent = "Volatility belief μ₂";
@@ -1771,27 +1576,12 @@ net.surprise()                          # ${fmt(tot)} nats on these data`;
       drawChart(c2, { n, series: [{ y: logv.map(v => v - meanLog), color: "--muted", width: 1, dash: [4, 3] }, { y: tr.nodes.x2.mu, color: "--vol", label: "μ₂" }] }, hover);
     }
   }
-
-  // ---------- tiny Python highlighter ----------
-  const KW = /\b(import|from|as|def|return|class|for|in|if|else|elif|while|with|lambda|None|True|False|not|and|or|is|print)\b/;
   function highlight(el) {
-    const src = el.textContent;
-    const re = /(#[^\n]*)|("""[\s\S]*?"""|'[^'\n]*'|"[^"\n]*")|\b(\d+\.?\d*(?:e[-+]?\d+)?)\b|\b([A-Za-z_]\w*)\b/g;
-    let out = "", i = 0, m;
-    const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    while ((m = re.exec(src))) {
-      out += esc(src.slice(i, m.index));
-      if (m[1]) out += `<span class="tok-com">${esc(m[1])}</span>`;
-      else if (m[2]) out += `<span class="tok-str">${esc(m[2])}</span>`;
-      else if (m[3]) out += `<span class="tok-num">${m[3]}</span>`;
-      else out += KW.test(m[4]) && m[4].match(KW)[0] === m[4] ? `<span class="tok-kw">${m[4]}</span>` : esc(m[4]);
-      i = re.lastIndex;
-    }
-    el.innerHTML = out + esc(src.slice(i));
+    el.innerHTML = el.textContent.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/("[^"\n]*"|'[^'\n]*')|#[^\n]*/g, (m, string) => string ? m : `<span class="com">${m}</span>`);
   }
-  document.querySelectorAll("pre code.py").forEach(el => { if (el.id !== "lab-code" && !el.textContent.includes("├")) highlight(el); });
+  document.querySelectorAll("pre code.py").forEach(highlight);
 
-  // ---------- copy buttons ----------
   document.querySelectorAll(".code").forEach(box => {
     const b = document.createElement("button"); b.type = "button"; b.className = "copy"; b.textContent = "Copy";
     b.addEventListener("click", () => {
@@ -1804,12 +1594,10 @@ net.surprise()                          # ${fmt(tot)} nats on these data`;
     box.appendChild(b);
   });
   function selectText(box) { const r = document.createRange(); r.selectNodeContents(box.querySelector("pre")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
-
-  // ---------- wiring ----------
   function setModel(m) {
     model = m;
     $("m-binary").setAttribute("aria-pressed", m === "binary"); $("m-cont").setAttribute("aria-pressed", m !== "binary");
-    $("ctl-binary").style.display = m === "binary" ? "grid" : "none"; $("ctl-cont").style.display = m === "binary" ? "none" : "grid";
+    $("ctl-binary").hidden = m !== "binary"; $("ctl-cont").hidden = m === "binary";
     hover = null; run();
   }
   $("m-binary").addEventListener("click", () => setModel("binary"));
@@ -1826,19 +1614,16 @@ net.surprise()                          # ${fmt(tot)} nats on these data`;
     c.addEventListener("pointerleave", () => { hover = null; render(); });
   });
   let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 80); });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
-  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
-
-  // ---------- contents: highlight the section in view ----------
+  new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   const links = [...document.querySelectorAll("#toc a")];
   const targets = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
   const io = new IntersectionObserver(entries => {
     entries.forEach(e => { if (e.isIntersecting) { links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id)); } });
   }, { rootMargin: "-10% 0px -75% 0px" });
   targets.forEach(t => io.observe(t));
-  if (matchMedia("(max-width: 960px)").matches) $("toc-details").open = false;
-  links.forEach(a => a.addEventListener("click", () => { if (matchMedia("(max-width: 960px)").matches) $("toc-details").open = false; }));
+  const narrow = matchMedia("(max-width: 960px)"), fitContents = () => ($("toc-details").open = !narrow.matches);
+  fitContents(); narrow.addEventListener("change", fitContents);
+  links.forEach(a => a.addEventListener("click", fitContents));
 
   run();
 })();
