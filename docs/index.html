@@ -68,8 +68,8 @@
     select:open::picker-icon { transform: none; }
     ::picker(select) { padding: 0; border: 0; border-radius: 5px; background: var(--hover); color: var(--text); clip-path: inset(0 0 100% 0);
                        transition: clip-path 0.25s, display 0.25s allow-discrete, overlay 0.25s allow-discrete; }
-    ::picker(select):popover-open { clip-path: inset(0); }
-    @starting-style { ::picker(select):popover-open { clip-path: inset(0 0 100% 0); } }
+    select:open::picker(select) { clip-path: inset(0); }
+    @starting-style { select:open::picker(select) { clip-path: inset(0 0 100% 0); } }
     option { min-height: 0; padding: 6px 12px; font-weight: 400; }
     option:checked { font-weight: 600; }
     option:hover, option:focus-visible { outline: 0; background: var(--text); color: var(--bg); }
