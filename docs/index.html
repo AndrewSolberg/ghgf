@@ -34,6 +34,16 @@
   nav a { padding: 4px 7px; white-space: nowrap; }
   nav a:hover { background: var(--hover); }
   .top { position: absolute; top: 20px; right: max(20px, 50% - 860px); display: flex; align-items: center; gap: 16px; }
+  .home { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border-radius: 5px; background: var(--fill); transition: transform 0.06s; }
+  .home svg { display: block; width: 25px; height: 24px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 50; stroke-linecap: round; stroke-linejoin: round; }
+  .home path { transform-box: fill-box; transform-origin: center; transition: transform 0.9s ease-in-out; }
+  .home .a { transform: scaleX(1); }
+  .home .s { transform: rotate(0deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    .home:hover .a, .home:focus-visible .a { transform: scaleX(-1); }
+    .home:hover .s, .home:focus-visible .s { transform: rotate(180deg); }
+  }
+  .home:active { transform: scale(0.95); }
 
   .frame { display: grid; grid-template-columns: 230px minmax(0, 1000px); gap: 50px; padding-right: 20px; }
   .rail { position: sticky; top: 0; height: 100vh; padding: 80px 0 20px 13px; border-right: 1px solid var(--line); overflow-y: auto; }
@@ -133,13 +143,13 @@
     .rail [open] summary { margin-bottom: 10px; }
     .rail [open] summary::after { transform: none; }
   }
-  @media (max-width: 840px) { .top { top: 10px; left: 5px; right: 12px; justify-content: space-between; } }
+  @media (max-width: 840px) { .top { top: 10px; right: 12px; } }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
   @media (prefers-reduced-motion: reduce) { select::picker-icon, ::picker(select), .rail summary::after { transition: none; } }
 </style>
 
 <body>
-<nav class="top"><a href="https://andrewsolberg.com/">Andrew Solberg</a> <button id="swap" aria-label="Swap dark and light">◐</button></nav>
+<nav class="top"><a class="home" href="https://andrewsolberg.com/" aria-label="Andrew Solberg"><svg viewBox="0 20 720 680" aria-hidden="true"><path class="a" d="M30.00 660.00 C63.30 493.30 96.70 326.70 130.00 160.00 M130.00 160.00 C156.60 27.00 203.40 27.00 230.00 160.00 M230.00 160.00 C263.30 326.70 296.70 493.30 330.00 660.00 M84.75 386.25 C148.25 351.25 211.75 351.25 275.25 386.25"/><path class="s" d="M410.00 220.00 C410.00 370.00 670.00 350.00 670.00 500.00 M670.00 500.00 C670.00 706.13 400.00 706.13 410.00 540.00 M410.00 220.00 C410.00 13.87 680.00 13.87 670.00 180.00"/></svg></a> <button id="swap" aria-label="Swap dark and light">◐</button></nav>
 <script>
   const themeKey = "cubelab:theme";
   try { document.body.classList.toggle("swap", localStorage.getItem(themeKey) === '"light"'); } catch {}
@@ -148,9 +158,9 @@
     try { localStorage.setItem(themeKey, light ? '"light"' : '"dark"'); } catch {}
   };
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("button, summary");
+    const b = e.target.closest("button, summary, .home");
     if (b && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      b.animate({ transform: ["scale(0.9)", "scale(1.05)", "scale(1)"] }, { duration: 260, easing: "ease-out" });
+      b.animate({ transform: b.matches(".home") ? ["scale(0.95)", "scale(1.02)", "scale(1)"] : ["scale(0.9)", "scale(1.05)", "scale(1)"] }, { duration: 260, easing: "ease-out" });
   });
 </script>
 
