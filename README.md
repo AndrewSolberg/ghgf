@@ -79,7 +79,7 @@ times faster than a loop.
 - Value and volatility coupling, any number of parents and children per node
 - Nonlinear value coupling: linear, ReLU, saturation, tanh, sigmoid, softplus, square, or your own
 - Missing data (NaN), irregular time steps, trial-by-trial `step()` for online use
-- Batches: any parameter or input can be an array, to fit grids, groups of subjects or recovery studies in one pass
+- Batches: any parameter or input can be an array, to fit grids, groups of subjects, or recovery studies in one pass
 - Checked against the classic HGF equations (TAPAS) to 1e-10, and batches against single models to 1e-12
 
 ## Repository contents

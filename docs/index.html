@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ghgf Reference</title>
-<meta name="claude:search" content="Reference documentation for ghgf, a Python package implementing the generalized Hierarchical Gaussian Filter. It covers installation with pip install ghgf, a quick start, an interactive playground that runs the filter in the browser, the model's equations, the full API, and guides to running batches of models, fitting and extending. A long technical manual with a contents sidebar, code samples and diagrams.">
+<meta name="claude:search" content="Reference documentation for ghgf, a Python package implementing the generalized Hierarchical Gaussian Filter. It covers installation with pip install ghgf, a quick start, an interactive playground that runs the filter in the browser, the model's equations, the full API, and guides to running batches of models, fitting, and extending. A long technical manual with a contents sidebar, code samples, and diagrams.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>
   window.MathJax = {
@@ -214,7 +214,7 @@
       </p>
       <p>
         It supports value and volatility coupling, nonlinear coupling functions, binary and continuous inputs,
-        noise parents, missing data, irregular time steps and batches of models.
+        noise parents, missing data, irregular time steps, and batches of models.
       </p>
       <p class="hint">Version 0.2. Pure Python and NumPy.</p>
     </header>
@@ -537,7 +537,7 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
           in <code>volatility_message_dependencies()</code>.</li>
       </ul>
       <figure>
-        <svg class="diagram" width="320" height="354" viewBox="0 0 320 354" role="img" aria-label="Custom network with a shared volatility parent, a drift parent and a noise parent">
+        <svg class="diagram" width="320" height="354" viewBox="0 0 320 354" role="img" aria-label="Custom network with a shared volatility parent, a drift parent, and a noise parent">
           <path class="vol" d="M150 40 112 140M150 40 226 140M26 128 112 246"/><path class="value" d="M276 40 226 140M112 140v91M226 140v91"/>
           <text x="262" y="96" fill="var(--value)">tanh</text>
           <circle cx="150" cy="40" r="24"/><circle cx="276" cy="40" r="24"/><circle cx="26" cy="128" r="24"/><circle cx="112" cy="140" r="22"/><circle cx="226" cy="140" r="22"/>
@@ -685,7 +685,7 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
         <p class="hint">
           The coupling methods check the wiring and raise <code>TypeError</code> for an impossible
           coupling (an input as a parent, a volatility parent on a binary node) and
-          <code>ValueError</code> for duplicates, self-loops and cycles.
+          <code>ValueError</code> for duplicates, self-loops, and cycles.
         </p>
       </div>
 
@@ -737,7 +737,7 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
       <div class="api" id="api-continuous-state">
         <h3>ContinuousStateNode</h3>
         <div class="sig"><span class="n">ContinuousStateNode</span>(name, mu=0.0, pi=1.0, omega=-4.0, rho=0.0, autoconnection=1.0)</div>
-        <p>A Gaussian hidden state (eq. 8). Use it for every hidden level of a hierarchy, for volatility, drift and noise parents, and as an observable state with <code>autoconnection=0</code>. Each parameter takes a number, or an array with one value per model of a <a href="#batches">batch</a>.</p>
+        <p>A Gaussian hidden state (eq. 8). Use it for every hidden level of a hierarchy, for volatility, drift, and noise parents, and as an observable state with <code>autoconnection=0</code>. Each parameter takes a number, or an array with one value per model of a <a href="#batches">batch</a>.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>Tracked field</th><th>Meaning</th></tr></thead>
           <tbody>
@@ -821,7 +821,7 @@ net.value_coupling("drift", "xB", strength=0.5, coupling=coupling.tanh())
 # your own: g(x) = x^3, with its first and second derivatives
 cube = CouplingFunction("cube", lambda x: x**3, lambda x: 3 * x**2, lambda x: 6 * x)</code></pre></div>
       <p class="hint">
-        In a batch, \(g\), \(g'\) and \(g''\) receive arrays. Arithmetic like <code>x**3</code>
+        In a batch, \(g\), \(g'\), and \(g''\) receive arrays. Arithmetic like <code>x**3</code>
         works either way. For anything else use <code>ghgf.ops</code> (<code>ops.where</code>,
         <code>ops.exp</code>, <code>ops.tanh</code>, …) or NumPy instead of <code>math</code> and
         <code>if</code>: for example <code>lambda x: ops.where(x &gt; 0, x, 0.1 * x)</code> for a leaky ReLU.
@@ -842,7 +842,7 @@ cube = CouplingFunction("cube", lambda x: x**3, lambda x: 3 * x**2, lambda x: 6 
                eps_u=0.0, input_name="u", **network_kwargs)</div>
         <p>
           Builds <code>u ← x1</code> (value), <code>x1 ← x2 ← … ← xn</code> (volatility).
-          <code>mu</code>, <code>pi</code>, <code>omega</code> and <code>rho</code> take
+          <code>mu</code>, <code>pi</code>, <code>omega</code>, and <code>rho</code> take
           <code>n_levels</code> values, <code>kappa</code> takes <code>n_levels − 1</code>.
           <code>n_levels=1</code> is a Kalman filter.
         </p>
@@ -880,7 +880,7 @@ net.volatility_coupling("noise", "u")       # learn the observation noise as wel
         <p>
           Raised when a posterior precision is ≤ 0 or not finite. That usually means the parameters
           (ω, κ, coupling) are far outside a range that suits the data. It has <code>.node</code>,
-          <code>.value</code> and <code>.mask</code> attributes; in a batch, <code>.mask</code> marks
+          <code>.value</code>, and <code>.mask</code> attributes; in a batch, <code>.mask</code> marks
           the models that failed (it is <code>None</code> for a single model). A strongly curved
           \(g\) can cause it through the \(-g''\delta\) term.
         </p>
@@ -907,7 +907,7 @@ net.volatility_coupling("noise", "u")       # learn the observation noise as wel
     <section id="batches">
       <h2>Running many models at once</h2>
       <p>
-        Fitting parameters, comparing subjects and checking parameter recovery all mean running the
+        Fitting parameters, comparing subjects, and checking parameter recovery all mean running the
         same network many times. Instead of a loop, give a parameter as an array with one value per
         model. The network then runs every model together, with NumPy doing the arithmetic. Each
         model gives the same results as when it runs on its own; only the speed changes.
@@ -990,7 +990,7 @@ net.surprise().shape                        # (100, n_subjects)</code></pre></di
       <h2>Extending ghgf with a new node type</h2>
       <p>
         Subclass <code>Node</code> and implement the parts below. The network handles
-        scheduling, recording and missing data for you.
+        scheduling, recording, and missing data for you.
       </p>
       <div class="table-wrap">
         <table>
@@ -1113,10 +1113,10 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
         <code>python test_ghgf.py</code> runs 19 checks. They match the binary and continuous HGFs
         to the classic TAPAS equations (Mathys et al., 2011/2014) to 10<sup>−10</sup>, reduce one
         level to a Kalman filter, check nonlinear updates against a finite-difference Newton step,
-        check the noise-parent equations, and cover the wiring rules, missing data, time steps and
+        check the noise-parent equations, and cover the wiring rules, missing data, time steps, and
         negative-precision handling. Six of them check that every model of a batch matches the same
         model run on its own, to 10<sup>−12</sup>: with per-model data and missing values, every
-        coupling function, a network with noise, drift and shared volatility parents, a 2-D
+        coupling function, a network with noise, drift, and shared volatility parents, a 2-D
         parameter grid, and per-model error handling.
       </p>
     </section>
@@ -1137,7 +1137,7 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
             <tr><td><code>01_getting_started</code></td><td>The binary HGF on a reversal-learning task, reading <code>Trajectories</code>, trial-by-trial <code>step()</code>, and how ω₂ changes the learning rate and the surprise.</td></tr>
             <tr><td><code>02_continuous_inputs</code></td><td>Continuous HGF on a random walk with changing volatility, uncertainty bands, irregular time steps, missing data, and a noise parent that learns the observation noise.</td></tr>
             <tr><td><code>03_custom_networks</code></td><td>Building from nodes: value vs volatility coupling, a shared volatility parent, a drift parent, tanh/softplus/ReLU coupling (and the dead-ReLU pitfall), autoconnection, update order, and what the wiring rules reject.</td></tr>
-            <tr><td><code>04_fitting_parameters</code></td><td>Surprise as a negative log-likelihood, a robust objective, grid and Nelder–Mead fits of ω₂, ω₃ and κ, surprise landscapes computed as batches, and a parameter-recovery study with a grid search over every dataset in one batch.</td></tr>
+            <tr><td><code>04_fitting_parameters</code></td><td>Surprise as a negative log-likelihood, a robust objective, grid and Nelder–Mead fits of ω₂, ω₃, and κ, surprise landscapes computed as batches, and a parameter-recovery study with a grid search over every dataset in one batch.</td></tr>
             <tr><td><code>05_extending_ghgf</code></td><td>Custom coupling functions with derivative checks, the node contract, and a new <code>PoissonInputNode</code> for count data, checked against a Newton step, used in a Poisson HGF, and run as a batch.</td></tr>
           </tbody>
         </table>
