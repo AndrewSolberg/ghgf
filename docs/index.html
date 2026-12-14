@@ -76,10 +76,14 @@
     select { min-height: 0; align-items: center; }
     select::picker-icon { content: "▾"; font-size: 20px; line-height: 14px; transform: rotate(90deg); transition: transform 0.25s; }
     select:open::picker-icon { transform: none; }
+    select.up:open::picker-icon { transform: rotate(180deg); }
     ::picker(select) { padding: 0; border: 0; border-radius: 5px; background: var(--hover); color: var(--text); clip-path: inset(0 0 100% 0);
                        transition: clip-path 0.25s, display 0.25s allow-discrete, overlay 0.25s allow-discrete; }
-    select:open::picker(select) { clip-path: inset(0); }
-    @starting-style { select:open::picker(select) { clip-path: inset(0 0 100% 0); } }
+    select.up::picker(select) { clip-path: inset(100% 0 0 0); }
+    select:open::picker(select) { clip-path: inset(0); transition-property: display, overlay; animation: unroll 0.25s; }
+    select.up:open::picker(select) { animation-name: unroll-up; }
+    @keyframes unroll { from { clip-path: inset(0 0 100% 0); } }
+    @keyframes unroll-up { from { clip-path: inset(100% 0 0 0); } }
     option { min-height: 0; padding: 6px 12px; font-weight: 400; }
     option:checked { font-weight: 600; }
     option:hover, option:focus-visible { outline: 0; background: var(--text); color: var(--bg); }
@@ -145,7 +149,7 @@
   }
   @media (max-width: 840px) { .top { top: 10px; right: 12px; } }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
-  @media (prefers-reduced-motion: reduce) { select::picker-icon, ::picker(select), .rail summary::after { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { select::picker-icon, ::picker(select), .rail summary::after { transition: none; } select:open::picker(select) { animation: none; } }
 </style>
 
 <body>
@@ -157,6 +161,12 @@
     const light = document.body.classList.toggle("swap");
     try { localStorage.setItem(themeKey, light ? '"light"' : '"dark"'); } catch {}
   };
+  // The browser opens a list upward when there's no room below, so the arrow and slide follow it.
+  document.addEventListener("focusin", (e) => {
+    const option = e.target.closest("option"), select = option && option.closest("select"), from = e.relatedTarget;
+    if (!select || (from !== select && select.contains(from))) return; // moving within an open list
+    select.classList.toggle("up", option.getBoundingClientRect().top < select.getBoundingClientRect().top);
+  });
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button, summary, .home");
     if (b && !matchMedia("(prefers-reduced-motion: reduce)").matches)
