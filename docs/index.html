@@ -93,6 +93,8 @@
   .code { position: relative; }
   pre { overflow-x: auto; line-height: 1.55; }
   .code pre { padding: 12px 14px; border-radius: 5px; background: var(--fill); }
+  .sh::after, .sh span { padding-right: 70px; }
+  .sh::after { content: ""; }
   .copy { position: absolute; top: 7px; right: 7px; background: var(--bg); height: 27px; padding: 0 8px; font-size: 13px; }
   .com { color: var(--muted); }
   .sig { overflow-x: auto; white-space: pre; }
@@ -104,6 +106,7 @@
   th { color: var(--muted); font-size: 12.5px; font-weight: 400; }
   td code { white-space: nowrap; }
 
+  .ref { padding-left: 20px; text-indent: -20px; overflow-wrap: anywhere; }
   .note { display: grid; gap: 4px; padding: 2px 0 2px 16px; border-left: 2px solid var(--line); }
   .eq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 30px 40px; }
   .eq-card { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; }
@@ -153,10 +156,13 @@
 </style>
 
 <body>
+<script>
+  const themeKey = "cubelab:theme", theme = () => { try { document.body.classList.toggle("swap", localStorage.getItem(themeKey) === '"light"'); } catch {} };
+  theme();
+  addEventListener("pageshow", theme);
+</script>
 <nav class="top"><a class="home" href="https://andrewsolberg.com/" aria-label="Andrew Solberg"><svg viewBox="0 20 720 680" aria-hidden="true"><path class="a" d="M30.00 660.00 C63.30 493.30 96.70 326.70 130.00 160.00 M130.00 160.00 C156.60 27.00 203.40 27.00 230.00 160.00 M230.00 160.00 C263.30 326.70 296.70 493.30 330.00 660.00 M84.75 386.25 C148.25 351.25 211.75 351.25 275.25 386.25"/><path class="s" d="M410.00 220.00 C410.00 370.00 670.00 350.00 670.00 500.00 M670.00 500.00 C670.00 706.13 400.00 706.13 410.00 540.00 M410.00 220.00 C410.00 13.87 680.00 13.87 670.00 180.00"/></svg></a> <button id="swap" aria-label="Swap dark and light">◐</button></nav>
 <script>
-  const themeKey = "cubelab:theme";
-  try { document.body.classList.toggle("swap", localStorage.getItem(themeKey) === '"light"'); } catch {}
   swap.onclick = () => {
     const light = document.body.classList.toggle("swap");
     try { localStorage.setItem(themeKey, light ? '"light"' : '"dark"'); } catch {}
@@ -218,7 +224,7 @@
       </p>
       <p class="hint">
         Implements Weber, L. A., Waade, P. T., Legrand, N., Møller, A. H., Stephan, K. E., &amp; Mathys, C. (2026).
-        The generalized hierarchical Gaussian filter. <em>eLife, 15</em>, RP110174.
+        The generalized hierarchical Gaussian filter. <em>eLife, 15</em>, Article RP110174.
         <a href="https://doi.org/10.7554/eLife.110174.1" target="_blank" rel="noopener">https://doi.org/10.7554/eLife.110174.1</a>
         Equation numbers on this page refer to that paper.
       </p>
@@ -256,7 +262,7 @@
         Use this to change the code, or to run the demo and the tests. An <em>editable</em> install
         (<code>-e</code>) means edits to the source take effect without reinstalling.
       </p>
-      <div class="code"><pre><code class="sh">git clone https://github.com/AndrewSolberg/ghgf
+      <div class="code"><pre><code class="sh"><span>git clone https://github.com/AndrewSolberg/ghgf</span>
 cd ghgf
 pip install -e ".[examples]"
 python test_ghgf.py      # runs the tests
@@ -293,6 +299,7 @@ python demo.py           # saves ghgf_demo.png</code></pre></div>
 │   ├── nodes.py         # node types, Edge, Message
 │   ├── coupling.py      # coupling functions g(x)
 │   ├── network.py       # Network, Trajectories, scheduling
+│   ├── ops.py           # math for numbers and arrays
 │   └── builders.py      # continuous_hgf(), binary_hgf()
 ├── demo.py              # python demo.py
 ├── test_ghgf.py         # python test_ghgf.py
@@ -736,7 +743,7 @@ update order:     u -> x1 -> x2 -> x3</code></pre></div>
         <table>
           <thead><tr><th>Node</th><th>Value parents</th><th>Volatility parents</th><th>Can be a parent</th></tr></thead>
           <tbody>
-            <tr><td><code>ContinuousStateNode</code></td><td>continuous state</td><td>continuous state</td><td>yes, of anything</td></tr>
+            <tr><td><code>ContinuousStateNode</code></td><td>continuous state</td><td>continuous state</td><td>value parent of continuous nodes and <code>BinaryStateNode</code>, volatility parent of continuous nodes</td></tr>
             <tr><td><code>ContinuousInputNode</code></td><td>continuous state</td><td>continuous state (noise parent)</td><td>no</td></tr>
             <tr><td><code>BinaryStateNode</code></td><td>continuous state</td><td>—</td><td>value parent of one <code>BinaryInputNode</code></td></tr>
             <tr><td><code>BinaryInputNode</code></td><td>exactly one binary state</td><td>—</td><td>no</td></tr>
@@ -1121,7 +1128,7 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
       <h3>Validation</h3>
       <p>
         <code>python test_ghgf.py</code> runs 19 checks. They match the binary and continuous HGFs
-        to the classic TAPAS equations (Mathys, Daunizeau, et al., 2011; Mathys, Lomakina, et al., 2014) to 10<sup>−10</sup>, reduce one
+        to the classic TAPAS equations (Mathys et al., 2011, 2014) to 10<sup>−10</sup>, reduce one
         level to a Kalman filter, check nonlinear updates against a finite-difference Newton step,
         check the noise-parent equations, and cover the wiring rules, missing data, time steps, and
         negative-precision handling. Six of them check that every model of a batch matches the same
@@ -1129,12 +1136,14 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
         coupling function, a network with noise, drift, and shared volatility parents, a 2-D
         parameter grid, and per-model error handling.
       </p>
+      <p class="ref">Mathys, C., Daunizeau, J., Friston, K. J., &amp; Stephan, K. E. (2011). A Bayesian foundation for individual learning under uncertainty. <em>Frontiers in Human Neuroscience, 5</em>, Article 39. <a href="https://doi.org/10.3389/fnhum.2011.00039" target="_blank" rel="noopener">https://doi.org/10.3389/fnhum.2011.00039</a></p>
+      <p class="ref">Mathys, C. D., Lomakina, E. I., Daunizeau, J., Iglesias, S., Brodersen, K. H., Friston, K. J., &amp; Stephan, K. E. (2014). Uncertainty in perception and the hierarchical Gaussian filter. <em>Frontiers in Human Neuroscience, 8</em>, Article 825. <a href="https://doi.org/10.3389/fnhum.2014.00825" target="_blank" rel="noopener">https://doi.org/10.3389/fnhum.2014.00825</a></p>
     </section>
 
     <section id="tutorials">
       <h2>Tutorials</h2>
       <p>
-        Five Google Colab notebooks are in <code>tutorials/</code>. Open one in Colab with
+        Five Google Colab notebooks are in <a href="https://github.com/AndrewSolberg/ghgf/tree/master/tutorials" target="_blank" rel="noopener"><code>tutorials/</code> on GitHub</a>. Open one in Colab with
         <em>File → Upload notebook</em>. The first cell installs <code>ghgf</code> into the Colab
         session, so nothing else is needed. After changing the package, run
         <code>python build_notebooks.py --check</code> in <code>tutorials/</code>. It re-embeds the
@@ -1486,13 +1495,11 @@ if (typeof module !== "undefined") module.exports = GHGF;
     try {
       if (model === "binary") {
         const scen = $("b-scen").value, d = simBinary(scen, seed);
-        const net = GHGF.binaryHGF({ omega: [val("b-om2"), val("b-om3")], kappa: val("b-ka") });
-        const tr = net.fit({ u: d.u });
-        last = { kind: "binary", d, tr, n: d.u.length };
-        const tot = tr.surprise.reduce((a, b) => a + b, 0);
-        $("st-surprise").textContent = fmt(tot); $("st-mean").textContent = Number.isFinite(tot) ? (tot / d.u.length).toFixed(3) : "–";
         $("st-n").textContent = d.u.length; $("st-n-h").textContent = "";
-        $("st-mean-h").textContent = "0.69 is guessing 50/50";
+        $("ch1-title").textContent = "Belief that u = 1";
+        legend($("ch1-legend"), [["outcome u", "--muted", true], ["true p", "--muted", false, true], ["s(μ₂)", "--value"]]);
+        $("ch2-title").textContent = "Volatility belief μ₃";
+        legend($("ch2-legend"), [["μ₃", "--vol"]]);
         $("lab-code").textContent =
 `import numpy as np
 from ghgf import binary_hgf
@@ -1501,16 +1508,22 @@ net = binary_hgf(3, omega=[${val("b-om2").toFixed(1)}, ${val("b-om3").toFixed(1)
 traj = net.fit(u)                       # u: array of 0/1 outcomes
 belief = 1 / (1 + np.exp(-traj["x2"]["mu"]))
 volatility = traj["x3"]["mu"]
-net.surprise()                          # ${fmt(tot)} nats on these data`;
-      } else {
-        const d = simContinuous(seed, val("c-miss"));
-        const net = GHGF.continuousHGF({ omega: [val("c-om1"), val("c-om2")], kappa: val("c-ka"), epsU: val("c-eps"), mu: [d.u[0], 0] });
+net.surprise()`;
+        const net = GHGF.binaryHGF({ omega: [val("b-om2"), val("b-om3")], kappa: val("b-ka") });
         const tr = net.fit({ u: d.u });
-        last = { kind: "cont", d, tr, n: d.u.length };
-        const tot = tr.surprise.reduce((a, b) => a + b, 0), nObs = d.u.filter(Number.isFinite).length;
-        $("st-surprise").textContent = fmt(tot); $("st-mean").textContent = Number.isFinite(tot) ? (tot / nObs).toFixed(3) : "–";
+        last = { kind: "binary", d, tr, n: d.u.length };
+        const tot = tr.surprise.reduce((a, b) => a + b, 0);
+        $("st-surprise").textContent = fmt(tot); $("st-mean").textContent = Number.isFinite(tot) ? (tot / d.u.length).toFixed(3) : "–";
+        $("st-mean-h").textContent = "0.69 is guessing 50/50";
+        $("lab-code").textContent += `                          # ${fmt(tot)} nats on these data`;
+      } else {
+        const d = simContinuous(seed, val("c-miss")), nObs = d.u.filter(Number.isFinite).length;
         $("st-n").textContent = nObs; $("st-mean-h").textContent = "";
         $("st-n-h").textContent = nObs < d.u.length ? `of ${d.u.length}, ${d.u.length - nObs} missing` : "";
+        $("ch1-title").textContent = "Hidden state x₁";
+        legend($("ch1-legend"), [["input u", "--muted", true], ["true x", "--muted", false, true], ["μ₁ ± σ₁", "--value"]]);
+        $("ch2-title").textContent = "Volatility belief μ₂";
+        legend($("ch2-legend"), [["μ₂", "--vol"], ["true log-variance (centred)", "--muted", false, true]]);
         $("lab-code").textContent =
 `from ghgf import continuous_hgf
 
@@ -1518,11 +1531,17 @@ net = continuous_hgf(2, mu=[u[0], 0.0], omega=[${val("c-om1").toFixed(1)}, ${val
                      kappa=${val("c-ka").toFixed(2)}, eps_u=${val("c-eps").toFixed(1)})
 traj = net.fit(u)                       # NaN entries are treated as missing
 mean, sd = traj["x1"]["mu"], traj["x1"]["pi"] ** -0.5
-net.surprise()                          # ${fmt(tot)} nats on these data`;
+net.surprise()`;
+        const net = GHGF.continuousHGF({ omega: [val("c-om1"), val("c-om2")], kappa: val("c-ka"), epsU: val("c-eps"), mu: [d.u[0], 0] });
+        const tr = net.fit({ u: d.u });
+        last = { kind: "cont", d, tr, n: d.u.length };
+        const tot = tr.surprise.reduce((a, b) => a + b, 0);
+        $("st-surprise").textContent = fmt(tot); $("st-mean").textContent = Number.isFinite(tot) ? (tot / nObs).toFixed(3) : "–";
+        $("lab-code").textContent += `                          # ${fmt(tot)} nats on these data`;
       }
     } catch (err) {
       last = null; $("lab-err").hidden = false;
-      $("lab-err").textContent = err.message + ". Try a lower ω or κ.";
+      $("lab-err").textContent = err.message + `. Lower ${model === "binary" ? "ω₂ or κ" : "κ"} until the filter runs again.`;
       ["st-surprise", "st-mean"].forEach(id => ($(id).textContent = "–"));
       $("st-mean-h").textContent = "";
     }
@@ -1536,22 +1555,14 @@ net.surprise()                          # ${fmt(tot)} nats on these data`;
     const { d, tr, n } = last;
     if (last.kind === "binary") {
       const belief = tr.nodes.x2.mu.map(GHGF.sigmoid);
-      $("ch1-title").textContent = "Belief that u = 1";
-      legend($("ch1-legend"), [["outcome u", "--muted", true], ["true p", "--muted", false, true], ["s(μ₂)", "--value"]]);
       drawChart(c1, { n, ylim: [-0.05, 1.05], points: { y: d.u.map(v => (v ? 1.02 : -0.02)), color: "--muted", r: 1.6 },
         series: [{ y: d.p, color: "--muted", width: 1.2, dash: [4, 3], label: "p" }, { y: belief, color: "--value", label: "s(μ₂)" }] }, hover);
-      $("ch2-title").textContent = "Volatility belief μ₃";
-      legend($("ch2-legend"), [["μ₃", "--vol"]]);
       drawChart(c2, { n, series: [{ y: tr.nodes.x3.mu, color: "--vol", label: "μ₃" }] }, hover);
     } else {
       const mu = tr.nodes.x1.mu, sd = tr.nodes.x1.pi.map(p => 1 / Math.sqrt(p));
-      $("ch1-title").textContent = "Hidden state x₁";
-      legend($("ch1-legend"), [["input u", "--muted", true], ["true x", "--muted", false, true], ["μ₁ ± σ₁", "--value"]]);
       drawChart(c1, { n, points: { y: d.u, color: "--muted" }, band: { lo: mu.map((m, k) => m - sd[k]), hi: mu.map((m, k) => m + sd[k]), color: "--band" },
         series: [{ y: d.x, color: "--muted", width: 1, dash: [4, 3], label: "x" }, { y: mu, color: "--value", width: 1.6, label: "μ₁" }] }, hover);
       const logv = d.sd.map(s => 2 * Math.log(s)), meanLog = logv.reduce((a, b) => a + b, 0) / logv.length;
-      $("ch2-title").textContent = "Volatility belief μ₂";
-      legend($("ch2-legend"), [["μ₂", "--vol"], ["true log-variance (centred)", "--muted", false, true]]);
       drawChart(c2, { n, series: [{ y: logv.map(v => v - meanLog), color: "--muted", width: 1, dash: [4, 3] }, { y: tr.nodes.x2.mu, color: "--vol", label: "μ₂" }] }, hover);
     }
   }
@@ -1596,14 +1607,24 @@ net.surprise()                          # ${fmt(tot)} nats on these data`;
   new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ["class"] });
   const links = [...document.querySelectorAll("#toc a")];
   const targets = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
-  const io = new IntersectionObserver(entries => {
-    entries.forEach(e => { if (e.isIntersecting) { links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id)); } });
-  }, { rootMargin: "-10% 0px -75% 0px" });
-  targets.forEach(t => io.observe(t));
+  let chosen = location.hash, seen;
+  const mark = () => {
+    const top = t => t.getBoundingClientRect().top, left = document.documentElement.scrollHeight - innerHeight - scrollY, line = Math.max(150, innerHeight - 10 * left);
+    const pick = targets.find(t => "#" + t.id === chosen && top(t) > 0 && top(t) < line);
+    if (seen && !pick) chosen = "";
+    seen = !!pick;
+    const here = pick || targets.findLast(t => top(t) < line) || targets[0];
+    links.forEach(a => a.classList.toggle("active", a.hash === "#" + here.id));
+  };
+  const choose = hash => { chosen = hash; seen = false; mark(); };
+  mark(); addEventListener("scroll", mark); addEventListener("resize", mark);
+  addEventListener("hashchange", () => choose(location.hash));
+  links.forEach(a => a.addEventListener("click", () => choose(a.hash)));
   const narrow = matchMedia("(max-width: 960px)"), fitContents = () => ($("toc-details").open = !narrow.matches);
   fitContents(); narrow.addEventListener("change", fitContents);
   links.forEach(a => a.addEventListener("click", fitContents));
 
   run();
+  addEventListener("pageshow", run);
 })();
 </script>
