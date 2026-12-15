@@ -12,7 +12,7 @@ Templates  : continuous_hgf(...), binary_hgf(...)
 Batches    : pass any parameter as an array to run one model per value at once
 """
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 from . import coupling, ops
 from .builders import binary_hgf, continuous_hgf
