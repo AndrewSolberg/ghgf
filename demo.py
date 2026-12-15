@@ -116,7 +116,7 @@ if __name__ == "__main__":
     demo_binary(fig.add_subplot(gs[:4, 0]), fig.add_subplot(gs[4:, 0]))
     demo_continuous(fig.add_subplot(gs[:4, 1]), fig.add_subplot(gs[4:, 1]))
     demo_custom([fig.add_subplot(gs[:2, 2]), fig.add_subplot(gs[2:4, 2]), fig.add_subplot(gs[4:, 2])])
-    fig.suptitle("Modular generalized HGF (Weber et al., 2025)", x=0.01, ha="left", fontsize=13)
+    fig.suptitle("Modular generalized HGF (Weber et al., 2026)", x=0.01, ha="left", fontsize=13)
     out = "ghgf_demo.png"
     fig.savefig(out, dpi=130)
     print(f"saved {out}")
