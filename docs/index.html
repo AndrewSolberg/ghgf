@@ -1121,7 +1121,7 @@ res = minimize(neg_log_lik, x0=[om2[0, i2], om3[i3, 0]], args=(u,), method="Neld
       <h3>Validation</h3>
       <p>
         <code>python test_ghgf.py</code> runs 19 checks. They match the binary and continuous HGFs
-        to the classic TAPAS equations (Mathys et al., 2011/2014) to 10<sup>−10</sup>, reduce one
+        to the classic TAPAS equations (Mathys, Daunizeau, et al., 2011; Mathys, Lomakina, et al., 2014) to 10<sup>−10</sup>, reduce one
         level to a Kalman filter, check nonlinear updates against a finite-difference Newton step,
         check the noise-parent equations, and cover the wiring rules, missing data, time steps, and
         negative-precision handling. Six of them check that every model of a batch matches the same
