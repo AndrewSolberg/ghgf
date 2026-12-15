@@ -125,9 +125,9 @@
   .ctl label { display: flex; justify-content: space-between; gap: 8px; width: 100%; }
   .ctl output { font-variant-numeric: tabular-nums; }
   input[type="range"] { width: 100%; margin: 0; accent-color: var(--text); }
-  .stats { display: flex; flex-wrap: wrap; gap: 8px 30px; }
-  .stat { display: grid; }
-  .stat b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stats { display: flex; flex-wrap: wrap; gap: 12px 32px; font-variant-numeric: tabular-nums; }
+  .stat { display: grid; align-content: start; }
+  .stat b { font-size: 22px; }
   .chart { display: grid; gap: 6px; }
   .chart-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
@@ -416,9 +416,9 @@ best = omega2[np.argmin(net.surprise())]     # net.surprise() has one total per 
 
         <div>
           <div class="stats">
-            <div class="stat"><span class="hint">Total surprise</span><b id="st-surprise">–</b></div>
-            <div class="stat"><span class="hint">Mean surprise / trial</span><b id="st-mean">–</b></div>
-            <div class="stat"><span class="hint">Trials</span><b id="st-n">–</b></div>
+            <div class="stat"><span class="hint">Total surprise</span><b id="st-surprise">–</b><span class="hint">lower means a better fit</span></div>
+            <div class="stat"><span class="hint">Mean surprise / trial</span><b id="st-mean">–</b><span class="hint" id="st-mean-h"></span></div>
+            <div class="stat"><span class="hint">Trials</span><b id="st-n">–</b><span class="hint" id="st-n-h"></span></div>
           </div>
           <div class="chart">
             <div class="chart-title"><b id="ch1-title">Belief about the outcome</b><span class="legend hint" id="ch1-legend"></span></div>
@@ -1491,7 +1491,8 @@ if (typeof module !== "undefined") module.exports = GHGF;
         last = { kind: "binary", d, tr, n: d.u.length };
         const tot = tr.surprise.reduce((a, b) => a + b, 0);
         $("st-surprise").textContent = fmt(tot); $("st-mean").textContent = Number.isFinite(tot) ? (tot / d.u.length).toFixed(3) : "–";
-        $("st-n").textContent = d.u.length;
+        $("st-n").textContent = d.u.length; $("st-n-h").textContent = "";
+        $("st-mean-h").textContent = "0.69 is guessing 50/50";
         $("lab-code").textContent =
 `import numpy as np
 from ghgf import binary_hgf
@@ -1508,7 +1509,8 @@ net.surprise()                          # ${fmt(tot)} nats on these data`;
         last = { kind: "cont", d, tr, n: d.u.length };
         const tot = tr.surprise.reduce((a, b) => a + b, 0), nObs = d.u.filter(Number.isFinite).length;
         $("st-surprise").textContent = fmt(tot); $("st-mean").textContent = Number.isFinite(tot) ? (tot / nObs).toFixed(3) : "–";
-        $("st-n").textContent = `${nObs} / ${d.u.length}`;
+        $("st-n").textContent = nObs; $("st-mean-h").textContent = "";
+        $("st-n-h").textContent = nObs < d.u.length ? `of ${d.u.length}, ${d.u.length - nObs} missing` : "";
         $("lab-code").textContent =
 `from ghgf import continuous_hgf
 
@@ -1522,6 +1524,7 @@ net.surprise()                          # ${fmt(tot)} nats on these data`;
       last = null; $("lab-err").hidden = false;
       $("lab-err").textContent = err.message + ". Try a lower ω or κ.";
       ["st-surprise", "st-mean"].forEach(id => ($(id).textContent = "–"));
+      $("st-mean-h").textContent = "";
     }
     highlight($("lab-code"));
     render();
