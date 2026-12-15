@@ -1602,6 +1602,7 @@ net.surprise()`;
       hover = Math.round(((x - g.padL) / g.W) * (g.n - 1)); if (hover < 0 || hover > g.n - 1) hover = null; render(); };
     c.addEventListener("pointermove", move); c.addEventListener("pointerdown", move);
     c.addEventListener("pointerleave", () => { hover = null; render(); });
+    c.addEventListener("contextrestored", render);
   });
   let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 80); });
   new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ["class"] });
