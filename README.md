@@ -2,8 +2,8 @@
 
 A modular **generalized Hierarchical Gaussian Filter** in pure Python and NumPy, following
 
-> Weber, L. A., Waade, P. T., Legrand, N., Mølgaard, A. M., & Mathys, C. (2026).
-> *The generalized Hierarchical Gaussian Filter.* [arXiv:2305.10937](https://arxiv.org/abs/2305.10937)
+> Weber, L. A., Waade, P. T., Legrand, N., Møller, A. H., Stephan, K. E., & Mathys, C. (2025).
+> *The generalized hierarchical Gaussian filter* [Preprint]. arXiv. https://doi.org/10.48550/arXiv.2305.10937
 
 You build belief-updating models from small nodes. Parents predict either the **value** or the
 **volatility** of their children, through linear or nonlinear coupling functions. The network

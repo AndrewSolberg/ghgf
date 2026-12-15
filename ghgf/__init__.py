@@ -1,6 +1,6 @@
 """ghgf — a modular generalized Hierarchical Gaussian Filter.
 
-Follows Weber et al. (2026), "The generalized Hierarchical Gaussian Filter"
+Follows Weber et al. (2025), "The generalized Hierarchical Gaussian Filter"
 (arXiv:2305.10937).
 
 Building blocks

@@ -5,7 +5,7 @@ Run from generalized_HGF/:   python test_ghgf.py      (or: pytest)
 The classic-HGF references below are written separately from the package,
 using the TAPAS formulation (Mathys, Daunizeau, et al., 2011; Mathys,
 Lomakina, et al., 2014). That formulation has the "r" term and the old VOPE.
-Weber et al. (2026) say the gHGF reduces to it, so the trajectories must
+Weber et al. (2025) say the gHGF reduces to it, so the trajectories must
 match to machine precision.
 """
 

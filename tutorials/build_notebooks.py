@@ -36,8 +36,8 @@ HERE = Path(__file__).resolve().parent
 PKG_DIR = HERE.parent / "ghgf"
 
 PAPER = (
-    "Weber, L. A., Waade, P. T., Legrand, N., Mølgaard, A. M., & Mathys, C. (2026). "
-    "*The generalized Hierarchical Gaussian Filter.* arXiv:2305.10937."
+    "Weber, L. A., Waade, P. T., Legrand, N., Møller, A. H., Stephan, K. E., & Mathys, C. (2025). "
+    "*The generalized hierarchical Gaussian filter* [Preprint]. arXiv. https://doi.org/10.48550/arXiv.2305.10937"
 )
 
 

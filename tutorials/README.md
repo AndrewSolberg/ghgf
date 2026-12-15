@@ -1,7 +1,7 @@
 # ghgf tutorials
 
 Beginner-friendly notebooks for `ghgf`, the modular generalized Hierarchical Gaussian Filter
-(Weber et al., 2026, arXiv:2305.10937).
+(Weber et al., 2025, arXiv:2305.10937).
 
 | notebook | what it covers |
 |---|---|

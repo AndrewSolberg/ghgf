@@ -2,8 +2,9 @@
 
 Implements the node-level computations of
 
-    Weber, L. A., Waade, P. T., Legrand, N., Mølgaard, A. M., & Mathys, C. (2026).
-    The generalized Hierarchical Gaussian Filter. arXiv:2305.10937 (v3).
+    Weber, L. A., Waade, P. T., Legrand, N., Møller, A. H., Stephan, K. E., & Mathys, C. (2025).
+    The generalized hierarchical Gaussian filter [Preprint]. arXiv.
+    https://doi.org/10.48550/arXiv.2305.10937 (equation numbers follow v3).
 
 Every node runs three steps per trial (paper, Section 3):
 
